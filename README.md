@@ -92,8 +92,8 @@ With [Arcade Tools](https://github.com/qa-p1/Arcade-tools) 1.1 or later installe
 recognizers in your file manager's right-click menu for images (Files, Dolphin, Caja, Nemo, Thunar and "Open With" on
 Linux, File Explorer on Windows, Finder's Quick Actions on macOS), one entry each: **Read text**, **Scan QR codes and
 barcodes**, **Pick colours**, **Find links**, **Find emails and phone numbers**, **Find dates and times**, **Find
-addresses**, **Read a table** and the rest. Each returns only what it was asked for. The Arcade browser extension will
-offer them on images and, for the ones that read text, on selected text when it ships. See Tools'
+addresses**, **Read a table** and the rest. Each returns only what it was asked for. The Arcade browser extension
+offers them on images and, for the ones that read text, on selected text ([Add it to your browser](https://github.com/qa-p1/Arcade-tools/blob/main/docs/user/everywhere.md#adding-arcade-to-your-browser)). See Tools'
 [Everywhere guide](https://github.com/qa-p1/Arcade-tools/blob/main/docs/user/everywhere.md) for pinning, defaults and
 where results go.
 

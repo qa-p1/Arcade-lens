@@ -15,4 +15,4 @@ chrono.workspace = true
 rxing = "0.9"
 
 [dev-dependencies]
-qrcode = { version = "0.14", default-features = false, features = ["image"] }
+qrcode = { version = "0.15", default-features = false, features = ["image"] }

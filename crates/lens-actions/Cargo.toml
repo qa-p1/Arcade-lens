@@ -16,4 +16,4 @@ image = { workspace = true, features = ["ico"] }
 serde_json.workspace = true
 chrono.workspace = true
 regex.workspace = true
-qrcode = { version = "0.14", default-features = false, features = ["image"] }
+qrcode = { version = "0.15", default-features = false, features = ["image"] }

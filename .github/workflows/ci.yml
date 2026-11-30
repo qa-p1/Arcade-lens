@@ -37,7 +37,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.120.0
         with:
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
         with:
           key: release
@@ -150,7 +150,7 @@ jobs:
   # Tier 1: Lens's windows on headless Hyprland (Link's desktop harness), from the AppImage built above.
   desktop:
     needs: linux
-    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.1.0
+    uses: qa-p1/Arcade-Link/.github/workflows/desktop-e2e.yml@v1.1.2
     with:
       name: lens
       test: tests/desktop/lens_desktop.py
@@ -163,7 +163,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.120.0
       - uses: Swatinem/rust-cache@v2
         with:
           key: release
@@ -193,7 +193,7 @@ jobs:
       MACOSX_DEPLOYMENT_TARGET: "12.3"
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@1.88.0
+      - uses: dtolnay/rust-toolchain@1.120.0
         with:
           targets: aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2

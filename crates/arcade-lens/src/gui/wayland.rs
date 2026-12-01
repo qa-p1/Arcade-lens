@@ -8,7 +8,7 @@
 //! and which exits when it closes.
 
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command};
+use std::process::Child;
 use std::sync::mpsc;
 
 use image::RgbaImage;
@@ -54,7 +54,7 @@ fn spawn(solo: &Solo) -> Option<Child> {
             return None;
         }
     };
-    let mut cmd = Command::new(exe);
+    let mut cmd = arcade_link::process::command(exe);
     cmd.arg("--window");
     match solo {
         Solo::Capture(mode) => cmd.arg("capture").arg(mode.hint()),
@@ -618,7 +618,7 @@ mod tests {
         let mut slot: Option<Child> = None;
         let mut pids = Vec::new();
         for _ in 0..20 {
-            open_once_with(&mut slot, || Command::new("sh").args(["-c", "exit 0"]).spawn().ok());
+            open_once_with(&mut slot, || arcade_link::process::command("sh").args(["-c", "exit 0"]).spawn().ok());
             pids.push(slot.as_ref().map(Child::id).unwrap());
             std::thread::sleep(std::time::Duration::from_millis(30));
         }

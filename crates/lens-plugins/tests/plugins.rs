@@ -1,4 +1,5 @@
 //! End-to-end plugin tests with real plugin processes (Python 3).
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

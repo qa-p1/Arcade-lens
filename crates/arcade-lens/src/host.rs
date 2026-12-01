@@ -7,7 +7,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use image::RgbaImage;
 use lens_core::host::{Host, HostFeatures, OpenPathMode, SaveRequest};
@@ -57,7 +57,7 @@ pub(crate) fn which(cmd: &str) -> Option<PathBuf> {
 }
 
 fn spawn(program: &str, args: &[&str]) -> Result<()> {
-    Command::new(program)
+    arcade_link::process::command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -163,7 +163,7 @@ impl DesktopHost {
     }
 
     fn pipe_to(&self, program: &str, args: &[&str], bytes: &[u8]) -> Result<()> {
-        let mut child = Command::new(program).args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+        let mut child = arcade_link::process::command(program).args(args).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
         child.stdin.take().expect("piped").write_all(bytes)?;
         let status = child.wait()?;
         status.success().then_some(()).ok_or_else(|| LensError::Failed(format!("{program} exited with {status}")))
@@ -300,7 +300,7 @@ impl Host for DesktopHost {
                 }
                 _ => {}
             }
-            let mut cmd = Command::new("powershell");
+            let mut cmd = arcade_link::process::command("powershell");
             cmd.args(&args);
             if let Some(d) = cwd {
                 cmd.current_dir(d);
@@ -328,7 +328,7 @@ impl Host for DesktopHost {
         let (program, mut args) =
             self.terminal_program().ok_or_else(|| LensError::Unsupported("no terminal emulator found; set `terminal` in settings".into()))?;
         args.extend(["bash".into(), "-c".into(), script]);
-        let mut cmd = Command::new(&program);
+        let mut cmd = arcade_link::process::command(&program);
         cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         if let Some(d) = cwd {
             cmd.current_dir(d);
@@ -360,7 +360,7 @@ impl Host for DesktopHost {
             let script = format!("Start-Process -FilePath '{}' -Verb Print", path.display().to_string().replace('\'', "''"));
             return spawn("powershell", &["-NoProfile", "-Command", &script]);
         }
-        let status = Command::new("lp").arg(path).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
+        let status = arcade_link::process::command("lp").arg(path).stdout(Stdio::null()).stderr(Stdio::null()).status()?;
         status.success().then_some(()).ok_or_else(|| LensError::Failed("the print system rejected the job".into()))
     }
 

@@ -2,7 +2,6 @@
 //! annotation, measure mode, recording), window control and device sends.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::mpsc::Sender;
 use std::sync::Arc;
 
@@ -45,7 +44,7 @@ fn kdeconnect_device() -> Option<String> {
     if !which("kdeconnect-cli") {
         return None;
     }
-    let out = Command::new("kdeconnect-cli").args(["-a", "--id-only"]).output().ok()?;
+    let out = arcade_link::process::command("kdeconnect-cli").args(["-a", "--id-only"]).output().ok()?;
     String::from_utf8_lossy(&out.stdout).lines().map(str::trim).find(|l| !l.is_empty()).map(String::from)
 }
 
@@ -115,7 +114,7 @@ impl Host for GuiHost {
         if cfg!(target_os = "linux") {
             // GNOME Sushi previewer, the closest Linux equivalent of Quick Look.
             let uri = format!("file://{}", path.display());
-            let ok = Command::new("gdbus")
+            let ok = arcade_link::process::command("gdbus")
                 .args([
                     "call",
                     "--session",
@@ -171,13 +170,13 @@ impl Host for GuiHost {
         }
         let device = kdeconnect_device().ok_or_else(|| LensError::Unsupported("no paired device is reachable (KDE Connect)".into()))?;
         let status = match (text, image) {
-            (Some(t), _) if t.starts_with("http") || t.starts_with("tel:") => Command::new("kdeconnect-cli").args(["-d", &device, "--share", t]).status(),
-            (Some(t), _) => Command::new("kdeconnect-cli").args(["-d", &device, "--share-text", t]).status(),
+            (Some(t), _) if t.starts_with("http") || t.starts_with("tel:") => arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share", t]).status(),
+            (Some(t), _) => arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share-text", t]).status(),
             (None, Some(img)) => {
                 let path = super::private_dir::private_dir()
                     .map_err(LensError::Failed)
                     .and_then(|dir| write_share(&dir, img, std::time::SystemTime::now()).map_err(|e| LensError::Failed(e.to_string())))?;
-                Command::new("kdeconnect-cli").args(["-d", &device, "--share", &path.to_string_lossy()]).status()
+                arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share", &path.to_string_lossy()]).status()
             }
             (None, None) => return Err(LensError::InvalidInput("nothing to send".into())),
         };

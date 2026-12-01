@@ -9,7 +9,6 @@
 //!
 //! Elsewhere (Windows, macOS) [`active`] is simply `false`.
 
-use std::process::Command;
 use std::sync::OnceLock;
 
 use global_hotkey::hotkey::{Code, Modifiers};
@@ -19,7 +18,7 @@ pub fn active() -> bool {
 }
 
 fn hyprctl(args: &[&str]) -> Result<(), String> {
-    let out = Command::new("hyprctl").args(args).output().map_err(|e| format!("hyprctl: {e}"))?;
+    let out = arcade_link::process::command("hyprctl").args(args).output().map_err(|e| format!("hyprctl: {e}"))?;
     let text = String::from_utf8_lossy(&out.stdout).trim().to_string();
     if out.status.success() && text == "ok" {
         Ok(())
@@ -144,7 +143,7 @@ pub fn focus_pid(pid: u32) {
 }
 
 fn json(args: &[&str]) -> Option<serde_json::Value> {
-    let out = Command::new("hyprctl").args(args).arg("-j").output().ok()?;
+    let out = arcade_link::process::command("hyprctl").args(args).arg("-j").output().ok()?;
     serde_json::from_slice(&out.stdout).ok()
 }
 

@@ -1,7 +1,6 @@
 //! The background instance's place on the desktop: the tray icon, the
 //! login item, the applications-menu entry, and restarting.
 
-use std::process::Command;
 
 use lens_platform::autostart;
 use lens_platform::tray::{Tray, TrayEvent};
@@ -71,7 +70,7 @@ fn permanent(exe: &std::path::Path) -> bool {
 /// `false` (and this instance should keep running) if it couldn't start.
 pub fn restart() -> bool {
     // The successor runs from a new mount; it mustn't keep this one alive.
-    let start = |exe| arcade_link::childenv::sanitize(&mut Command::new(exe)).arg("--restarting").spawn();
+    let start = |exe| arcade_link::childenv::sanitize(&mut arcade_link::process::command(exe)).arg("--restarting").spawn();
     match autostart::launch_path().and_then(start) {
         Ok(_) => true,
         Err(e) => {

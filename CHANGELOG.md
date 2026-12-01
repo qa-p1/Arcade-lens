@@ -4,6 +4,12 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Fixed
+
+- **Windows: no more console windows.** Every program Lens starts (plugins run with Python, the login shortcut's
+  PowerShell, `reg`, Tesseract, the apps it hands results to) now starts without a console window. Before, plugins
+  and setup steps flashed one each. A lint now rejects starting a program any other way. Needs Arcade Link 1.1.4.
+
 ## [1.1.1] - 2026-11-25
 
 ### Added

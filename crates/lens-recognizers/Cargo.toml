@@ -8,6 +8,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+arcade-link.workspace = true
 lens-core.workspace = true
 image.workspace = true
 regex.workspace = true

@@ -1,7 +1,6 @@
 //! The background instance's place on the desktop: the tray icon, the
 //! login item, the applications-menu entry, and restarting.
 
-
 use lens_platform::autostart;
 use lens_platform::tray::{Tray, TrayEvent};
 

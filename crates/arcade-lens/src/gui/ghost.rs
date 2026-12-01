@@ -170,7 +170,9 @@ impl Host for GuiHost {
         }
         let device = kdeconnect_device().ok_or_else(|| LensError::Unsupported("no paired device is reachable (KDE Connect)".into()))?;
         let status = match (text, image) {
-            (Some(t), _) if t.starts_with("http") || t.starts_with("tel:") => arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share", t]).status(),
+            (Some(t), _) if t.starts_with("http") || t.starts_with("tel:") => {
+                arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share", t]).status()
+            }
             (Some(t), _) => arcade_link::process::command("kdeconnect-cli").args(["-d", &device, "--share-text", t]).status(),
             (None, Some(img)) => {
                 let path = super::private_dir::private_dir()

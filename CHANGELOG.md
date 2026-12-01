@@ -4,6 +4,8 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-01
+
 ### Fixed
 
 - **Windows: no more console windows.** Every program Lens starts (plugins run with Python, the login shortcut's

@@ -493,7 +493,7 @@ impl Handler for LensHandler {
             return Ok(());
         }
         let executable = crate::app::installer::current_executable(&self.paths).map_err(|e| LinkError::unavailable(e.to_string()))?;
-        std::process::Command::new(executable).arg("--restarting").spawn().map_err(|e| LinkError::unavailable(e.to_string()))?;
+        arcade_link::process::command(executable).arg("--restarting").spawn().map_err(|e| LinkError::unavailable(e.to_string()))?;
         Ok(())
     }
 
@@ -594,7 +594,7 @@ impl Handler for LensHandler {
     fn activate(&self) -> Result<(), LinkError> {
         if ipc_command(&self.paths, "settings").is_err() {
             let exe = crate::app::installer::current_executable(&self.paths).map_err(|e| LinkError::unavailable(e.to_string()))?;
-            std::process::Command::new(exe).arg("--settings").spawn().map_err(|e| LinkError::unavailable(e.to_string()))?;
+            arcade_link::process::command(exe).arg("--settings").spawn().map_err(|e| LinkError::unavailable(e.to_string()))?;
         }
         Ok(())
     }

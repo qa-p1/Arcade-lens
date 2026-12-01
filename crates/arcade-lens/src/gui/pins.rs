@@ -338,7 +338,7 @@ impl Recording {
         let r = window.rect;
         // Even dimensions are required by H.264.
         let (w, h) = (r.width & !1, r.height & !1);
-        let mut cmd = std::process::Command::new("ffmpeg");
+        let mut cmd = arcade_link::process::command("ffmpeg");
         cmd.args(["-hide_banner", "-loglevel", "error", "-y", "-framerate", "30"]);
         if cfg!(windows) {
             cmd.args(["-f", "gdigrab", "-offset_x", &r.x.to_string(), "-offset_y", &r.y.to_string(), "-video_size", &format!("{w}x{h}"), "-i", "desktop"]);
@@ -425,7 +425,7 @@ mod tests {
     /// LN-6: dropping a recording ends its recorder; nothing is left behind.
     #[test]
     fn a_dropped_recording_leaves_no_recorder() {
-        let child = std::process::Command::new("sh").args(["-c", "head -c1 >/dev/null"]).stdin(std::process::Stdio::piped()).spawn().unwrap();
+        let child = arcade_link::process::command("sh").args(["-c", "head -c1 >/dev/null"]).stdin(std::process::Stdio::piped()).spawn().unwrap();
         let pid = child.id();
         drop(Recording { child, path: "unused.mp4".into(), started: Instant::now(), title: String::new() });
         assert!(!std::path::Path::new(&format!("/proc/{pid}")).exists(), "the recorder (pid {pid}) is still there");

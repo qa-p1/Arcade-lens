@@ -48,14 +48,9 @@ impl TesseractEngine {
 }
 
 fn command(exe: &PathBuf) -> Command {
-    let mut cmd = Command::new(exe);
+    let mut cmd = arcade_link::process::command(exe);
     // One thread: OpenMP only slows Tesseract down on screen-sized images.
     cmd.env("OMP_THREAD_LIMIT", "1");
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
     cmd
 }
 

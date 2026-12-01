@@ -159,7 +159,7 @@ pub fn notify(msg: &str) {
         return;
     }
     // Best effort desktop notification; never required.
-    let _ = std::process::Command::new(if cfg!(target_os = "macos") { "osascript" } else { "notify-send" })
+    let _ = arcade_link::process::command(if cfg!(target_os = "macos") { "osascript" } else { "notify-send" })
         .args(if cfg!(target_os = "macos") {
             vec!["-e".to_string(), format!("display notification \"{}\" with title \"Arcade Lens\"", msg.replace('"', "'"))]
         } else {

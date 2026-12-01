@@ -1,4 +1,5 @@
 //! Standalone snapshots, registry updates and real mock-peer consumer checks.
+#![allow(clippy::disallowed_methods)] // Tests start programs directly; the no-console rule is for the app.
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};

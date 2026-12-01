@@ -111,7 +111,7 @@ fn write_shortcut(path: &Path, executable: &Path) -> io::Result<()> {
         fs::create_dir_all(parent)?;
     }
     let output =
-        std::process::Command::new("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &shortcut_script(path, executable)]).output()?;
+        arcade_link::process::command("powershell.exe").args(["-NoProfile", "-NonInteractive", "-Command", &shortcut_script(path, executable)]).output()?;
     if output.status.success() {
         Ok(())
     } else {
@@ -146,7 +146,7 @@ fn set_run(on: bool, exe: &Path) -> io::Result<()> {
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{RegDeleteKeyValueW, HKEY_CURRENT_USER};
     if on {
-        let output = std::process::Command::new("reg")
+        let output = arcade_link::process::command("reg")
             .args(["add", &format!("HKCU\\{RUN_KEY}"), "/v", RUN_NAME, "/t", "REG_SZ", "/d", &format!("\"{}\" --background", exe.display()), "/f"])
             .output()?;
         return if output.status.success() { Ok(()) } else { Err(io::Error::other("reg add failed")) };

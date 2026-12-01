@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -252,11 +252,11 @@ impl PluginProcess {
     fn spawn(&self) -> Result<Proc> {
         let exe = self.dir.join(&self.manifest.plugin.executable);
         let mut cmd = if exe.extension().is_some_and(|e| e == "py") {
-            let mut c = Command::new(if cfg!(windows) { "python" } else { "python3" });
+            let mut c = arcade_link::process::command(if cfg!(windows) { "python" } else { "python3" });
             c.arg(&exe);
             c
         } else {
-            Command::new(&exe)
+            arcade_link::process::command(&exe)
         };
         let mut child = cmd
             .args(&self.manifest.plugin.args)

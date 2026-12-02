@@ -11,6 +11,8 @@
   <a href="https://github.com/qa-p1/Arcade-lens/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/qa-p1/Arcade-lens/ci.yml?branch=main&label=CI" alt="CI status"></a>
 </p>
 
+> **A note from the owner:** I build and use these apps on Linux, mostly on Hyprland, and that's where they work perfectly. They're published for Windows and macOS too, but I barely test those. If something doesn't work on your OS, contributions are welcome.
+
 ---
 
 Arcade Lens lets you select something visible on your screen and choose a useful next step. It can recognize text, links, codes, colors, tables, and other common screen content, then offer relevant actions beside the selection. Recognition is local: there is no cloud inference or account.

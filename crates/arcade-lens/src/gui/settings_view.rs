@@ -148,6 +148,9 @@ pub struct SettingsView {
     chain_sel: usize,
     action_filter: String,
     focus_filter: bool,
+    /// Search settings (Ctrl+F): what was typed, and whether the field takes focus next frame.
+    search: String,
+    focus_search: bool,
     /// Text being edited, by field, until Enter or blur commits it.
     buffers: HashMap<&'static str, String>,
     errors: HashMap<&'static str, String>,
@@ -254,6 +257,8 @@ impl SettingsView {
             chain_sel: 0,
             action_filter: String::new(),
             focus_filter: false,
+            search: String::new(),
+            focus_search: false,
             buffers: HashMap::new(),
             errors: HashMap::new(),
             confirm: None,
@@ -356,6 +361,9 @@ impl SettingsView {
                         self.save(&mut out);
                     }
                 }
+                if self.search_field(ui, &kit) {
+                    return;
+                }
                 match section {
                     Section::General => self.general(ui, &kit, &mut out),
                     Section::Shortcuts => self.shortcuts(ui, &kit, &mut out),
@@ -454,7 +462,7 @@ impl SettingsView {
         let _ = std::fs::create_dir_all(&self.rt.paths.config).and_then(|_| std::fs::write(marker, ""));
     }
 
-    /// Esc and Ctrl+W close; F1 opens the guide; Ctrl+K filters actions;
+    /// Esc and Ctrl+W close; F1 opens the guide; Ctrl+F searches settings; Ctrl+K filters actions;
     /// Ctrl+Q quits Lens.
     fn keys(&mut self, ctx: &egui::Context, out: &mut Vec<SettingsRequest>) {
         // The recorder runs later in the frame and must see the original
@@ -463,15 +471,19 @@ impl SettingsView {
             return;
         }
         let editing = ctx.memory(|m| m.focused().is_some());
-        let (close, help, filter, quit) = ctx.input_mut(|i| {
+        let (close, help, filter, quit, find) = ctx.input_mut(|i| {
             let cmd = egui::Modifiers::COMMAND;
             (
                 (self.confirm.is_none() && !editing && i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) || i.consume_key(cmd, egui::Key::W),
                 i.consume_key(egui::Modifiers::NONE, egui::Key::F1),
                 i.consume_key(cmd, egui::Key::K),
                 i.consume_key(cmd, egui::Key::Q),
+                i.consume_key(cmd, egui::Key::F),
             )
         });
+        if find {
+            self.focus_search = true;
+        }
         if close {
             self.closed = true;
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -486,6 +498,40 @@ impl SettingsView {
         if quit {
             out.push(SettingsRequest::Quit);
         }
+    }
+
+    /// The search field on top of every page. While it holds text the page lists the matching settings instead
+    /// (returns true); choosing one opens its page.
+    fn search_field(&mut self, ui: &mut egui::Ui, kit: &Kit) -> bool {
+        let r = kit.text_input(ui, &mut self.search, "Search settings (Ctrl+F)", None);
+        if std::mem::take(&mut self.focus_search) {
+            r.request_focus();
+        }
+        if r.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.search.clear();
+        }
+        let found = search_settings(&self.search);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, format!("Search settings, {} found", found.len())));
+        ui.add_space(12.0);
+        if self.search.trim().is_empty() {
+            return false;
+        }
+        if found.is_empty() {
+            kit.empty_state(ui, "search", "No setting matches", "Try another word, such as shortcut, history or theme.", |_| ());
+            return true;
+        }
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        for (i, (title, section)) in found.iter().enumerate() {
+            let chosen = ui
+                .add(egui::Button::new(format!("{title}  ·  {}", section.label())).frame(false).min_size(egui::vec2(ui.available_width(), 32.0)))
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .clicked();
+            if chosen || (enter && i == 0) {
+                self.search.clear();
+                self.show_section(*section);
+            }
+        }
+        true
     }
 
     /// A text field that applies on Enter or blur through `apply`, which
@@ -1498,6 +1544,58 @@ pub fn peer_description(app: &str) -> &'static str {
     arcade_link::manifest::peer_description(crate::link::ME, app)
 }
 
+/// Settings Search finds: the name as the page shows it, its page, and other words people use for it.
+const SEARCHABLE: &[(&str, Section, &str)] = &[
+    ("Appearance", Section::General, "theme dark light mode colour color"),
+    ("Start at login", Section::General, "autostart startup boot background"),
+    ("Notifications", Section::General, "alerts notify"),
+    ("Save folder", Section::General, "screenshots location directory where"),
+    ("Image format", Section::General, "png jpeg webp file type"),
+    ("Date reading order", Section::General, "day month dates"),
+    ("Home currency", Section::General, "money convert exchange"),
+    ("Actions shown first", Section::General, "favourite favorite order top"),
+    ("Applications menu", Section::General, "launcher start menu shortcut icon"),
+    ("Start a capture", Section::Shortcuts, "hotkey keyboard shortcut key binding"),
+    ("Actions", Section::Actions, "palette keys hide show"),
+    ("Text recognition engine", Section::TextRecognition, "ocr tesseract read text"),
+    ("Languages", Section::TextRecognition, "ocr language"),
+    ("What Lens looks for", Section::TextRecognition, "recognizers links qr codes barcodes colours"),
+    ("Chains", Section::Chains, "steps automation workflow"),
+    ("Reverse image search", Section::Services, "google bing lens similar images"),
+    ("Web search", Section::Services, "search engine maps"),
+    ("Plugins", Section::Plugins, "extensions add-ons"),
+    ("Protect secrets", Section::Privacy, "passwords tokens mask hide"),
+    ("Learn which actions I use", Section::Privacy, "usage counters ranking"),
+    ("Keep a history", Section::Privacy, "history captures past"),
+    ("Clear history", Section::Privacy, "delete history forget"),
+    ("Connect with other Arcade apps", Section::ConnectedApps, "link box flows integration"),
+    ("Recent activity", Section::ConnectedApps, "log link activity"),
+    ("Updates", Section::About, "update version upgrade tools"),
+    ("User guide", Section::About, "help manual docs"),
+    ("Logs", Section::About, "log files debug"),
+    ("Diagnostics", Section::About, "debug support copy"),
+    ("Licences", Section::About, "licenses open source"),
+    ("Quit Arcade Lens", Section::About, "exit close stop"),
+];
+
+/// The settings matching every word of `query`, by name first, then by other words for them.
+fn search_settings(query: &str) -> Vec<(&'static str, Section)> {
+    let words: Vec<String> = query.split_whitespace().map(str::to_lowercase).collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let mut found: Vec<(bool, &'static str, Section)> = SEARCHABLE
+        .iter()
+        .filter_map(|(title, section, more)| {
+            let name = format!("{} {}", title.to_lowercase(), section.label().to_lowercase());
+            let all = format!("{name} {more}");
+            words.iter().all(|w| all.contains(w.as_str())).then(|| (words.iter().all(|w| name.contains(w.as_str())), *title, *section))
+        })
+        .collect();
+    found.sort_by_key(|(by_name, _, _)| !by_name);
+    found.into_iter().map(|(_, title, section)| (title, section)).collect()
+}
+
 #[cfg(test)]
 mod tests {
 
@@ -1610,6 +1708,28 @@ mod tests {
                 assert_eq!(Section::ALL[view.page], Section::Actions);
                 assert!(view.focus_filter);
             }
+        });
+    }
+
+    #[test]
+    fn settings_search_finds_names_and_other_words() {
+        assert_eq!(search_settings("  "), vec![]);
+        assert_eq!(search_settings("hotkey"), vec![("Start a capture", Section::Shortcuts)]);
+        assert_eq!(search_settings("ocr")[0].1, Section::TextRecognition);
+        // A match on the name comes before a match on another word.
+        let history = search_settings("history");
+        assert_eq!(history[0], ("Keep a history", Section::Privacy));
+        assert!(search_settings("dark theme").contains(&("Appearance", Section::General)));
+        assert!(search_settings("zzzz").is_empty());
+    }
+
+    #[test]
+    fn command_f_focuses_settings_search() {
+        keyboard_view(|view| {
+            let ctx = egui::Context::default();
+            let _ =
+                ctx.run(key_input(egui::Key::F, egui::Modifiers { ctrl: true, command: true, ..Default::default() }), |ctx| view.keys(ctx, &mut Vec::new()));
+            assert!(view.focus_search);
         });
     }
 

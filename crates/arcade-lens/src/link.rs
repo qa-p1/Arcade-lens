@@ -72,11 +72,12 @@ pub fn manifest(settings: &Settings) -> Manifest {
 
 /// Full cached manifest document used by Link and `--arcade-manifest`.
 pub fn document(settings: &Settings, paths: &Paths) -> arcade_link::manifest::ManifestDocument {
-    use arcade_link::manifest::{Docs, ManifestAdditions, ManifestDocument};
+    use arcade_link::manifest::{Docs, EventInfo, ManifestAdditions, ManifestDocument};
     ManifestDocument {
         manifest: manifest(settings),
         additions: ManifestAdditions {
             menu: crate::app::hub::menu_items(),
+            events: vec![EventInfo { id: TEXT_CAPTURED.into(), title: "Lens captures text".into(), gives: Some("text/plain".into()) }],
             logs: Some(paths.data.join("logs").to_string_lossy().into_owned()),
             docs: Some(Docs { version: env!("CARGO_PKG_VERSION").into() }),
             install: Some(crate::app::installer::method()),
@@ -657,6 +658,37 @@ pub fn start(settings: &Settings, background: bool) {
         .ok();
 }
 
+/// Lens's event when Capture text reads text from the screen: `{text}`. Box's Flows can start on it.
+pub const TEXT_CAPTURED: &str = "text.captured";
+
+/// Tells apps following Lens (Box's Flows) that something happened. Nothing is sent while the Link is off or
+/// nothing listens.
+/// A capture window on Wayland is its own process without a Link connection: it hands the event to the background
+/// instance, which publishes it.
+pub fn publish_event(event: &str, data: Value) {
+    let p = slot().lock().unwrap_or_else(|e| e.into_inner()).clone();
+    match p {
+        Some(p) => p.publish_event(event, data),
+        None => {
+            let line = format!("{EVENT_COMMAND}{}", json!({ "event": event, "data": data }));
+            std::thread::spawn(move || lens_platform::ipc::send(&Paths::discover().endpoint(), &line));
+        }
+    }
+}
+
+/// The IPC command a capture window sends with its event.
+pub const EVENT_COMMAND: &str = "event ";
+
+/// Publishes an event a capture window handed over; never hands it on again. False for a malformed one.
+pub fn publish_forwarded(line: &str) -> bool {
+    let Ok(message) = serde_json::from_str::<Value>(line) else { return false };
+    let Some(event) = message["event"].as_str().filter(|e| *e == TEXT_CAPTURED) else { return false };
+    if let Some(p) = slot().lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        p.publish_event(event, message["data"].clone());
+    }
+    true
+}
+
 /// Rewrites the manifest after a settings change (shortcut, the Link switch).
 pub fn refresh(settings: &Settings) {
     let paths = Paths::discover();
@@ -708,6 +740,13 @@ pub fn analyze_canvas(image: &RgbaImage, monitor: &lens_core::geometry::MonitorI
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn only_known_events_are_published_for_a_capture_window() {
+        assert!(publish_forwarded(r#"{"event":"text.captured","data":{"text":"hi"}}"#));
+        assert!(!publish_forwarded(r#"{"event":"anything","data":{}}"#));
+        assert!(!publish_forwarded("not json"));
+    }
 
     #[test]
     fn platform_identity_matches_the_app() {

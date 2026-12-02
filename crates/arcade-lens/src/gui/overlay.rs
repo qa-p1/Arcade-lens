@@ -402,7 +402,12 @@ impl Overlay {
             // Capture text: copy what was recognized, or fall back to the palette.
             self.mode = crate::link::CaptureMode::Palette;
             match self.palette.all.iter().find(|e| e.target.usage_key() == "core.text.copy" && e.disabled_reason.is_none()).cloned() {
-                Some(entry) => self.run_entry(env, entry, Params::new(), false),
+                Some(entry) => {
+                    if let Some(text) = captured_text(&self.report.findings) {
+                        crate::link::publish_event(crate::link::TEXT_CAPTURED, serde_json::json!({ "text": text }));
+                    }
+                    self.run_entry(env, entry, Params::new(), false)
+                }
                 None => self.toast("No text found in the selection", ToastKind::Info, false),
             }
         }
@@ -1268,6 +1273,18 @@ pub fn exit_when_handed_off_done() {
     }
 }
 
+/// The text Capture text read: the first recognized text that isn't derived from another finding.
+fn captured_text(findings: &[Finding]) -> Option<String> {
+    findings
+        .iter()
+        .filter(|f| f.capability == lens_core::caps::TEXT && f.derived_from.is_none())
+        .chain(findings.iter().filter(|f| f.capability == lens_core::caps::TEXT))
+        .find_map(|f| match &f.value {
+            Value::Text(t) if !t.text.trim().is_empty() && t.text.len() <= 512 * 1024 => Some(t.text.clone()),
+            _ => None,
+        })
+}
+
 fn hand_off(env: &Env, job: Job) {
     let usage = env.usage.clone();
     let rt = env.rt.clone();
@@ -1301,6 +1318,28 @@ fn hand_off(env: &Env, job: Job) {
 mod tests {
     use super::*;
     use lens_core::caps;
+
+    #[test]
+    fn capture_text_announces_the_text_it_read() {
+        let finding = |id: u32, capability: Capability, value: Value, derived_from: Option<u32>| Finding {
+            id: lens_core::FindingId(id),
+            capability,
+            value,
+            confidence: 1.0,
+            recognizer: "test".into(),
+            derived_from: derived_from.map(lens_core::FindingId),
+            span: None,
+            details: Vec::new(),
+        };
+        let findings = vec![
+            finding(1, caps::URL, Value::text("https://example.com"), Some(2)),
+            finding(3, caps::TEXT, Value::text("from a link"), Some(2)),
+            finding(2, caps::TEXT, Value::text("Visit https://example.com"), None),
+        ];
+        assert_eq!(captured_text(&findings).as_deref(), Some("Visit https://example.com"));
+        assert_eq!(captured_text(&findings[..2]).as_deref(), Some("from a link"));
+        assert_eq!(captured_text(&[finding(4, caps::TEXT, Value::text("  "), None)]), None);
+    }
 
     #[test]
     fn resizing_from_handles() {

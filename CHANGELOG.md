@@ -4,6 +4,16 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- **Box flows can start when Lens captures text.** Capture text now tells Arcade Box what it read, so a flow set to
+  "When Lens captures text" runs on it (translate it, save it, send it on). Nothing is sent while "Connect with other
+  Arcade apps" is off, and only to apps that asked to hear it. Needs Arcade Link 1.2.0.
+- **Search in Settings.** A search field on top of every Settings page (Ctrl+F) finds a setting by its name or by
+  other words for it ("hotkey", "dark", "ocr") and opens its page. Settings' keys are now in the shortcut sheet.
+
 ## [1.1.2] - 2026-12-01
 
 ### Fixed

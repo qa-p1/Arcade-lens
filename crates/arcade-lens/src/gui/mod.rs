@@ -1257,6 +1257,10 @@ pub fn run(initial: Option<Trigger>) -> Result<(), String> {
 /// UI thread, which owns the native shortcut, and returned as a Link result.
 pub(crate) fn hub_command(cmd: &str, send: impl Fn(Trigger) -> bool) -> Option<String> {
     use crate::app::hub::{ask, encode_reply};
+    if let Some(event) = cmd.strip_prefix(crate::link::EVENT_COMMAND) {
+        // A capture window's event (on Wayland it has no Link connection of its own).
+        return Some(if crate::link::publish_forwarded(event) { "ok".into() } else { "invalid event".into() });
+    }
     if let Some(json) = cmd.strip_prefix("shortcut-set ") {
         let accelerator = serde_json::from_str::<serde_json::Value>(json).ok().and_then(|v| v["accelerator"].as_str().map(str::to_string));
         let result = match accelerator {

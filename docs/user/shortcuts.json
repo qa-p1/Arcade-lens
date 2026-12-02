@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "app": "arcade.lens",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "groups": [
     {
       "title": "Global",
@@ -72,6 +72,17 @@
       "context": "result",
       "shortcuts": [
         { "id": "copy-result", "title": "Copy the action result", "keys": { "default": ["Enter", "Ctrl+C"], "macos": ["Enter", "Super+C"] } }
+      ]
+    },
+    {
+      "title": "Settings",
+      "context": "settings",
+      "shortcuts": [
+        { "id": "search-settings", "title": "Search settings", "keys": { "default": "Ctrl+F", "macos": "Super+F" } },
+        { "id": "filter-actions", "title": "Filter actions", "keys": { "default": "Ctrl+K", "macos": "Super+K" } },
+        { "id": "open-guide", "title": "Open the user guide", "keys": { "default": "F1" } },
+        { "id": "close-settings", "title": "Close Settings", "keys": { "default": ["Escape", "Ctrl+W"], "macos": ["Escape", "Super+W"] } },
+        { "id": "quit-lens", "title": "Quit Arcade Lens", "keys": { "default": "Ctrl+Q", "macos": "Super+Q" } }
       ]
     },
     {

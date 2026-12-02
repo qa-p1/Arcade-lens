@@ -58,6 +58,16 @@
 | --- | --- | --- | --- |
 | Copy the action result | Enter<br>Ctrl+C | Enter<br>Ctrl+C | ↩<br>⌘C |
 
+## Settings
+
+| Action | Linux | Windows | macOS |
+| --- | --- | --- | --- |
+| Search settings | Ctrl+F | Ctrl+F | ⌘F |
+| Filter actions | Ctrl+K | Ctrl+K | ⌘K |
+| Open the user guide | F1 | F1 | F1 |
+| Close Settings | Escape<br>Ctrl+W | Escape<br>Ctrl+W | ⎋<br>⌘W |
+| Quit Arcade Lens | Ctrl+Q | Ctrl+Q | ⌘Q |
+
 ## Action chips
 
 | Action | Linux | Windows | macOS |

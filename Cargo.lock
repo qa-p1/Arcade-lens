@@ -157,7 +157,7 @@ dependencies = [
 
 [[package]]
 name = "arcade-lens"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "ab_glyph",
  "arboard",
@@ -185,8 +185,8 @@ dependencies = [
 
 [[package]]
 name = "arcade-link"
-version = "1.1.4"
-source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.1.4#e60ac395a905da311ac59a091add2602f2f61067"
+version = "1.2.0"
+source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.2.0#b6958325eeae73200b4c9693e4ec3967a90055b7"
 dependencies = [
  "egui",
  "getrandom 0.4.3",
@@ -2512,7 +2512,7 @@ checksum = "7a79a3332a6609480d7d0c9eab957bca6b455b91bb84e66d19f5ff66294b85b8"
 
 [[package]]
 name = "lens-actions"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "arcade-link",
  "chrono",
@@ -2527,7 +2527,7 @@ dependencies = [
 
 [[package]]
 name = "lens-core"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "bitflags 2.13.2",
  "image",
@@ -2540,7 +2540,7 @@ dependencies = [
 
 [[package]]
 name = "lens-platform"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "arcade-link",
  "ashpd 0.13.13",
@@ -2566,7 +2566,7 @@ dependencies = [
 
 [[package]]
 name = "lens-plugins"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "arcade-link",
  "image",
@@ -2579,7 +2579,7 @@ dependencies = [
 
 [[package]]
 name = "lens-recognizers"
-version = "1.1.2"
+version = "1.2.0"
 dependencies = [
  "arcade-link",
  "chrono",

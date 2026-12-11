@@ -38,7 +38,7 @@ const HELP: &str = "Arcade Lens: select anything on screen and act on it.
   arcade-lens --version     Print the version
   arcade-lens --help        Print this help
   arcade-lens --install [--silent] [--no-launch] [--keep-download] [--channel C]
-                            Install this AppImage / macOS bundle
+                            Install this copy for the current user
   arcade-lens --uninstall [--silent] [--remove-data]
                             Remove this installation via its receipt
   arcade-lens --repair      Rewrite the launcher, command and login entries
@@ -121,10 +121,15 @@ fn run(args: &[String]) -> Result<(), String> {
         Some("status") => {
             let paths = Paths::discover();
             match lens_platform::ipc::send(&paths.endpoint(), "status") {
-                Ok(reply) if !reply.trim().is_empty() => println!("{}", reply.trim()),
-                _ => println!("{}", gui::status_json(&paths, false, false)),
+                Ok(reply) if !reply.trim().is_empty() => {
+                    println!("{}", reply.trim());
+                    Ok(())
+                }
+                _ => {
+                    println!("{}", gui::status_json(&paths, false, false));
+                    std::process::exit(3);
+                }
             }
-            Ok(())
         }
         Some("hide") => {
             // Nothing to hide when Lens isn't running.

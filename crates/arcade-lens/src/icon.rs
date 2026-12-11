@@ -85,11 +85,27 @@ pub fn window_icon() -> Arc<IconData> {
     ICON.get_or_init(|| Arc::new(IconData { rgba: rgba(64), width: 64, height: 64 })).clone()
 }
 
+#[cfg(windows)]
+fn windows_light_taskbar() -> bool {
+    let out = arcade_link::process::command("reg")
+        .args(["query", r"HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "/v", "SystemUsesLightTheme"])
+        .output();
+    match out {
+        Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).contains("0x1"),
+        _ => false,
+    }
+}
+
 /// The tray icon: the Lens glyph, monochrome. Black for the macOS menu bar
-/// (shown as a template image, which follows the bar's appearance); white on
-/// Linux and Windows panels, which are dark by default.
+/// (shown as a template image, which follows the bar's appearance), dark/light
+/// following Windows' taskbar theme, and white on Linux panels.
 pub fn tray_icons() -> Vec<lens_platform::tray::TrayIcon> {
-    let rgb = if cfg!(target_os = "macos") { [0, 0, 0] } else { [255, 255, 255] };
+    #[cfg(target_os = "macos")]
+    let rgb = [0, 0, 0];
+    #[cfg(windows)]
+    let rgb = if windows_light_taskbar() { [0, 0, 0] } else { [255, 255, 255] };
+    #[cfg(not(any(target_os = "macos", windows)))]
+    let rgb = [255, 255, 255];
     let glyph = glyph_svg("arcade.lens").expect("lens glyph");
     [22, 32, 48, 64].into_iter().map(|size| lens_platform::tray::TrayIcon { size, rgba: render_svg(glyph, size, rgb) }).collect()
 }

@@ -68,6 +68,7 @@ fn spawn(program: &str, args: &[&str]) -> Result<()> {
 }
 
 /// Single-quotes a string for POSIX shells.
+#[cfg_attr(windows, allow(dead_code))]
 pub fn sh_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', r"'\''"))
 }
@@ -266,7 +267,9 @@ impl Host for DesktopHost {
                 None => open_default(&p),
             },
             OpenPathMode::Reveal if cfg!(target_os = "macos") => spawn("open", &["-R", &p]),
-            OpenPathMode::Reveal if cfg!(windows) => spawn("explorer", &[&format!("/select,{p}")]),
+            #[cfg(windows)]
+            OpenPathMode::Reveal => reveal_windows(path),
+            #[cfg(not(windows))]
             OpenPathMode::Reveal => {
                 let uri = format!("array:string:file://{p}");
                 spawn(
@@ -289,7 +292,10 @@ impl Host for DesktopHost {
     }
 
     fn terminal(&self, cwd: Option<&Path>, command: Option<&str>, execute: bool) -> Result<()> {
-        if cfg!(windows) {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const CREATE_NEW_CONSOLE: u32 = 0x0000_0010;
             // PowerShell cannot pre-fill its prompt, so "paste" means: copy, then open.
             let mut args = vec!["-NoExit".to_string()];
             match (command, execute) {
@@ -300,40 +306,45 @@ impl Host for DesktopHost {
                 }
                 _ => {}
             }
-            let mut cmd = arcade_link::process::command("powershell");
-            cmd.args(&args);
+            // Interactive terminal: allocate a real console instead of CREATE_NO_WINDOW.
+            #[allow(clippy::disallowed_methods)]
+            let mut cmd = std::process::Command::new("powershell");
+            cmd.args(&args).creation_flags(CREATE_NEW_CONSOLE);
             if let Some(d) = cwd {
                 cmd.current_dir(d);
             }
-            return cmd.spawn().map(drop).map_err(|e| LensError::Failed(e.to_string()));
+            cmd.spawn().map(drop).map_err(|e| LensError::Failed(e.to_string()))
         }
-        // bash's `read -e -i` pre-fills an editable prompt: the user sees the
-        // exact command and nothing runs until they press Enter.
-        let script = match (command, execute) {
-            (Some(c), true) => format!("{c}; exec \"${{SHELL:-bash}}\""),
-            (Some(c), false) => {
-                format!("read -r -e -i {} -p '$ ' __lens_cmd && history -s \"$__lens_cmd\" && eval \"$__lens_cmd\"; exec \"${{SHELL:-bash}}\"", sh_quote(c))
+        #[cfg(not(windows))]
+        {
+            // bash's `read -e -i` pre-fills an editable prompt: the user sees the
+            // exact command and nothing runs until they press Enter.
+            let script = match (command, execute) {
+                (Some(c), true) => format!("{c}; exec \"${{SHELL:-bash}}\""),
+                (Some(c), false) => {
+                    format!("read -r -e -i {} -p '$ ' __lens_cmd && history -s \"$__lens_cmd\" && eval \"$__lens_cmd\"; exec \"${{SHELL:-bash}}\"", sh_quote(c))
+                }
+                (None, _) => "exec \"${SHELL:-bash}\"".to_string(),
+            };
+            if cfg!(target_os = "macos") {
+                let cd = cwd.map(|d| format!("cd {}; ", sh_quote(&d.to_string_lossy()))).unwrap_or_default();
+                let full = format!("{cd}bash -c {}", sh_quote(&script));
+                let apple = full.replace('\\', "\\\\").replace('"', "\\\"");
+                return spawn(
+                    "osascript",
+                    &["-e", &format!("tell application \"Terminal\" to do script \"{apple}\""), "-e", "tell application \"Terminal\" to activate"],
+                );
             }
-            (None, _) => "exec \"${SHELL:-bash}\"".to_string(),
-        };
-        if cfg!(target_os = "macos") {
-            let cd = cwd.map(|d| format!("cd {}; ", sh_quote(&d.to_string_lossy()))).unwrap_or_default();
-            let full = format!("{cd}bash -c {}", sh_quote(&script));
-            let apple = full.replace('\\', "\\\\").replace('"', "\\\"");
-            return spawn(
-                "osascript",
-                &["-e", &format!("tell application \"Terminal\" to do script \"{apple}\""), "-e", "tell application \"Terminal\" to activate"],
-            );
+            let (program, mut args) =
+                self.terminal_program().ok_or_else(|| LensError::Unsupported("no terminal emulator found; set `terminal` in settings".into()))?;
+            args.extend(["bash".into(), "-c".into(), script]);
+            let mut cmd = arcade_link::process::command(&program);
+            cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+            if let Some(d) = cwd {
+                cmd.current_dir(d);
+            }
+            cmd.spawn().map(drop).map_err(|e| LensError::Failed(format!("{program}: {e}")))
         }
-        let (program, mut args) =
-            self.terminal_program().ok_or_else(|| LensError::Unsupported("no terminal emulator found; set `terminal` in settings".into()))?;
-        args.extend(["bash".into(), "-c".into(), script]);
-        let mut cmd = arcade_link::process::command(&program);
-        cmd.args(&args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        if let Some(d) = cwd {
-            cmd.current_dir(d);
-        }
-        cmd.spawn().map(drop).map_err(|e| LensError::Failed(format!("{program}: {e}")))
     }
 
     fn save_file(&self, r: SaveRequest) -> Result<PathBuf> {
@@ -374,6 +385,13 @@ impl Host for DesktopHost {
     fn notify(&self, message: &str) {
         eprintln!("{message}");
     }
+}
+
+#[cfg(windows)]
+fn reveal_windows(path: &Path) -> Result<()> {
+    use std::os::windows::process::CommandExt;
+    let p = path.to_string_lossy().replace('"', "");
+    arcade_link::process::command("explorer").raw_arg(format!("/select,\"{p}\"")).spawn().map(drop).map_err(|e| LensError::Failed(e.to_string()))
 }
 
 #[cfg(test)]

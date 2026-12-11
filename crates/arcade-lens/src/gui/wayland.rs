@@ -105,6 +105,123 @@ fn link_overlays_open() -> bool {
     LINK_OVERLAYS.load(std::sync::atomic::Ordering::SeqCst) > 0
 }
 
+/// LN-10: a screen capture is taken only once none of Lens's own overlays is on screen. A capture taken over an
+/// open overlay froze a picture of Lens itself, so the new overlay's loupe read the old overlay's pixels.
+///
+/// The overlays Link opened, each its own process. The shortcut's overlay lives in the daemon's `capture` slot.
+static LINK_CHILDREN: std::sync::Mutex<Vec<Tracked>> = std::sync::Mutex::new(Vec::new());
+
+/// The daemon's command queue, so a Link request can ask it to close the shortcut's overlay.
+static DAEMON: std::sync::OnceLock<std::sync::Mutex<mpsc::Sender<Cmd>>> = std::sync::OnceLock::new();
+
+/// How long the desktop gets to repaint what a closed overlay covered before the screen is captured.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
+
+/// A capture overlay's process that another thread may close.
+#[derive(Clone)]
+struct Tracked(std::sync::Arc<std::sync::Mutex<Child>>);
+
+impl Tracked {
+    /// `true` once the process has exited (and is reaped).
+    fn exited(&self) -> bool {
+        !matches!(self.0.lock().unwrap_or_else(|e| e.into_inner()).try_wait(), Ok(None))
+    }
+
+    fn kill(&self) {
+        let mut c = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if matches!(c.try_wait(), Ok(None)) {
+            let _ = c.kill();
+        }
+    }
+
+    fn pid(&self) -> u32 {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).id()
+    }
+
+    /// Waits until the process exits, polling so [`Tracked::kill`] can run meanwhile.
+    fn wait(&self) {
+        while !self.exited() {
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+    }
+}
+
+/// Registers a Link-opened overlay until it exits.
+fn track(child: Child) -> Tracked {
+    let t = Tracked(std::sync::Arc::new(std::sync::Mutex::new(child)));
+    let mut open = LINK_CHILDREN.lock().unwrap_or_else(|e| e.into_inner());
+    open.retain(|c| !c.exited());
+    open.push(t.clone());
+    t
+}
+
+/// A Link-opened overlay hid its window and only finishes a job handed to another app: it no longer counts as open,
+/// and a new capture must not close it.
+fn untrack(pid: u32) {
+    LINK_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).retain(|c| !c.exited() && c.pid() != pid);
+}
+
+/// Whether a Link-opened overlay is still on screen.
+fn link_children_open() -> bool {
+    let mut open = LINK_CHILDREN.lock().unwrap_or_else(|e| e.into_inner());
+    open.retain(|c| !c.exited());
+    !open.is_empty()
+}
+
+/// Closes the overlays Link opened and returns once their processes are gone (at most `timeout`).
+/// `true` if one was open.
+fn close_link_children(timeout: std::time::Duration) -> bool {
+    let open: Vec<Tracked> = std::mem::take(&mut *LINK_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()));
+    let any = open.iter().any(|c| !c.exited());
+    for c in &open {
+        c.kill();
+    }
+    let deadline = std::time::Instant::now() + timeout;
+    while open.iter().any(|c| !c.exited()) && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    any
+}
+
+/// What a request for a new capture does while an overlay may be open (LN-10).
+#[derive(Debug, PartialEq, Eq)]
+enum Open {
+    /// Nothing of Lens's is on screen: capture now.
+    Capture,
+    /// Bring the open overlay forward instead of freezing a picture of it.
+    Focus,
+    /// Close the open overlays, let the desktop repaint, then capture.
+    Replace,
+}
+
+/// The shortcut and the tray bring an open overlay forward, as pressing the shortcut twice always did. A Link
+/// request (another app asking for a capture) replaces it, since that app waits for its own result.
+fn plan_capture(from_link: bool, overlay_open: bool) -> Open {
+    match (overlay_open, from_link) {
+        (false, _) => Open::Capture,
+        (true, false) => Open::Focus,
+        (true, true) => Open::Replace,
+    }
+}
+
+/// Before a Link request captures: closes the shortcut's overlay (through the daemon) and Link's own, then waits
+/// for the desktop to repaint what they covered.
+fn clear_screen_for_link_capture() {
+    let mut closed = false;
+    if let Some(tx) = DAEMON.get() {
+        let (ack, done) = mpsc::sync_channel(1);
+        let sent = tx.lock().unwrap_or_else(|e| e.into_inner()).send(Cmd::CloseCapture(ack)).is_ok();
+        if sent {
+            closed = done.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false);
+        }
+    }
+    let open = link_children_open();
+    if plan_capture(true, closed || open) == Open::Replace {
+        close_link_children(std::time::Duration::from_secs(2));
+        std::thread::sleep(SETTLE);
+    }
+}
+
 fn spawn_detached(solo: &Solo) -> bool {
     if let Some(mut child) = spawn(solo) {
         std::thread::spawn(move || child.wait());
@@ -261,7 +378,9 @@ fn link_request(request: crate::link::GuiRequest) -> bool {
     use crate::link::{GuiRequest, PickTarget};
     match request {
         GuiRequest::Capture { act: true, mode, .. } => {
-            let Some(mut child) = spawn(&Solo::Capture(mode)) else { return false };
+            clear_screen_for_link_capture();
+            let Some(child) = spawn(&Solo::Capture(mode)) else { return false };
+            let child = track(child);
             let open = LinkOverlay::open();
             std::thread::spawn(move || {
                 let _open = open;
@@ -279,22 +398,21 @@ fn link_request(request: crate::link::GuiRequest) -> bool {
                 std::process::id(),
                 std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos())
             ));
-            let Some(mut child) = spawn(&Solo::Pick(out.clone())) else { return false };
+            clear_screen_for_link_capture();
+            let Some(child) = spawn(&Solo::Pick(out.clone())) else { return false };
+            let child = track(child);
             let open = LinkOverlay::open();
             std::thread::spawn(move || {
                 let _open = open;
                 // Only a pending picker needs this worker. Cancellation
                 // releases its sender immediately and stops this child.
-                while reply.is_pending() {
-                    match child.try_wait() {
-                        Ok(None) => std::thread::sleep(std::time::Duration::from_millis(20)),
-                        Ok(Some(_)) | Err(_) => break,
-                    }
+                while reply.is_pending() && !child.exited() {
+                    std::thread::sleep(std::time::Duration::from_millis(20));
                 }
                 if !reply.is_pending() {
-                    let _ = child.kill();
+                    child.kill();
                 }
-                let _ = child.wait();
+                child.wait();
                 if let Some(c) = crate::link::read_captured_file(&out) {
                     reply.deliver(c);
                 }
@@ -311,6 +429,21 @@ fn link_request(request: crate::link::GuiRequest) -> bool {
 }
 
 /// Starts `solo`, or brings the previous one to the front if it is still open.
+/// The shortcut's and the tray's captures: one overlay at a time, never one over an overlay Link opened (LN-10).
+fn open_capture(slot: &mut Option<Child>, mode: crate::link::CaptureMode) {
+    let shortcut_open = slot.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
+    if !shortcut_open && plan_capture(false, link_children_open()) == Open::Focus {
+        if hyprland::active() {
+            let newest = LINK_CHILDREN.lock().unwrap_or_else(|e| e.into_inner()).last().map(Tracked::pid);
+            if let Some(pid) = newest {
+                hyprland::focus_pid(pid);
+            }
+        }
+        return;
+    }
+    open_once(slot, &Solo::Capture(mode));
+}
+
 fn open_once(slot: &mut Option<Child>, solo: &Solo) {
     open_once_with(slot, || spawn(solo));
 }
@@ -355,6 +488,8 @@ enum Cmd {
     /// peer to finish a handed-off action; it no longer counts as the capture.
     Detach(u32),
     Hub(Trigger),
+    /// Close the shortcut's capture overlay; answers whether one was open (LN-10).
+    CloseCapture(mpsc::SyncSender<bool>),
     /// Every 2 s: reap window processes that have exited.
     Tick,
 }
@@ -364,6 +499,7 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
     use arcade_link::trayhost::TrayState;
     let background = initial.is_none();
     let (tx, rx) = mpsc::channel::<Cmd>();
+    let _ = DAEMON.set(std::sync::Mutex::new(tx.clone()));
     {
         let tick = tx.clone();
         std::thread::spawn(move || {
@@ -464,10 +600,17 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
         }
         match cmd {
             Cmd::Tick => {}
+            Cmd::CloseCapture(ack) => {
+                let open = capture.as_mut().is_some_and(|c: &mut Child| matches!(c.try_wait(), Ok(None)));
+                close_child(&mut capture);
+                let _ = ack.send(open);
+            }
             Cmd::Detach(pid) => {
                 if capture.as_ref().is_some_and(|c| c.id() == pid) {
                     finishing.extend(capture.take());
                 }
+                // A Link capture that hid its window to finish a handed-off job is no longer on screen.
+                untrack(pid);
             }
             Cmd::Status(reply) => {
                 let open = capture.as_mut().is_some_and(|c: &mut Child| matches!(c.try_wait(), Ok(None))) || link_overlays_open();
@@ -487,18 +630,23 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
             Cmd::Named(cmd) => {
                 crate::lens_debug!("command {cmd}");
                 match cmd {
-                    "capture" => open_once(&mut capture, &Solo::Capture(crate::link::CaptureMode::Palette)),
-                    "capture-text" => open_once(&mut capture, &Solo::Capture(crate::link::CaptureMode::Text)),
-                    "pick-color" => open_once(&mut capture, &Solo::Capture(crate::link::CaptureMode::Color)),
+                    "capture" => open_capture(&mut capture, crate::link::CaptureMode::Palette),
+                    "capture-text" => open_capture(&mut capture, crate::link::CaptureMode::Text),
+                    "pick-color" => open_capture(&mut capture, crate::link::CaptureMode::Color),
                     "settings" => open_once(&mut settings_window, &Solo::Settings(None)),
                     "history" => open_once(&mut history_window, &Solo::History),
-                    // The overlay is its own process with nothing to save.
-                    "hide" => close_child(&mut capture),
+                    // The overlay is its own process with nothing to save. Overlays Link opened close too (LN-11).
+                    "hide" => {
+                        close_child(&mut capture);
+                        close_link_children(std::time::Duration::from_secs(1));
+                    }
                     "toggle" => {
                         if capture.as_mut().is_some_and(|c: &mut Child| matches!(c.try_wait(), Ok(None))) {
                             close_child(&mut capture);
+                        } else if link_children_open() {
+                            close_link_children(std::time::Duration::from_secs(1));
                         } else {
-                            open_once(&mut capture, &Solo::Capture(crate::link::CaptureMode::Palette));
+                            open_capture(&mut capture, crate::link::CaptureMode::Palette);
                         }
                     }
                     "reload" => {
@@ -581,6 +729,55 @@ mod tests {
         assert!(link_overlays_open());
         drop(open);
         assert_eq!(LINK_OVERLAYS.load(std::sync::atomic::Ordering::SeqCst), before);
+    }
+
+    /// LN-10: a capture is never taken over an open overlay. The shortcut brings the open one forward; a Link
+    /// request closes it first.
+    #[test]
+    fn a_capture_never_freezes_an_open_overlay() {
+        assert_eq!(plan_capture(false, false), Open::Capture);
+        assert_eq!(plan_capture(true, false), Open::Capture);
+        assert_eq!(plan_capture(false, true), Open::Focus);
+        assert_eq!(plan_capture(true, true), Open::Replace);
+    }
+
+    #[cfg(unix)]
+    static REGISTRY: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[cfg(unix)]
+    fn sleeper() -> Child {
+        arcade_link::process::command("sh").args(["-c", "sleep 30"]).spawn().unwrap()
+    }
+
+    /// LN-10: closing Link's overlays returns only once their processes are gone, so the capture after it can't
+    /// see them.
+    #[cfg(unix)]
+    #[test]
+    fn closing_link_overlays_waits_until_they_are_gone() {
+        let _g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+        let a = track(sleeper());
+        let b = track(sleeper());
+        assert!(link_children_open());
+        let started = std::time::Instant::now();
+        assert!(close_link_children(std::time::Duration::from_secs(5)));
+        assert!(a.exited() && b.exited(), "both overlays exited");
+        assert!(!link_children_open());
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert!(!close_link_children(std::time::Duration::from_secs(1)), "nothing left to close");
+    }
+
+    /// A Link capture that only finishes a handed-off job (window hidden) is not open and survives a new capture.
+    #[cfg(unix)]
+    #[test]
+    fn a_detached_link_capture_is_neither_open_nor_closed() {
+        let _g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+        let t = track(sleeper());
+        untrack(t.pid());
+        assert!(!link_children_open());
+        close_link_children(std::time::Duration::from_secs(1));
+        assert!(!t.exited(), "the finishing job keeps running");
+        t.kill();
+        t.wait();
     }
 
     /// LN-7: a pin's origin survives the trip to its own process.

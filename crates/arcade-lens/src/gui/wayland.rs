@@ -46,6 +46,56 @@ const WINDOW_RULES: &[&str] = &[
 
 use lens_platform::autostart::current_exe as exe;
 
+/// How long a capture stays warm after one closes: the next capture within it opens without starting a process or
+/// loading settings, the OCR engine and plugins. Then the warm process exits and Lens is back to its idle footprint.
+pub const STANDBY_GRACE: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Waits up to `grace` for the background instance's `capture <mode>` line. `None` on timeout, end of input (the
+/// background instance went away) or anything else.
+pub fn await_go(input: impl std::io::Read + Send + 'static, grace: std::time::Duration) -> Option<crate::link::CaptureMode> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut line = String::new();
+        let _ = std::io::BufRead::read_line(&mut std::io::BufReader::new(input), &mut line);
+        let _ = tx.send(line);
+    });
+    let line = rx.recv_timeout(grace).ok()?;
+    let hint = line.trim().strip_prefix("capture ")?;
+    crate::link::CaptureMode::parse(Some(hint)).ok()
+}
+
+/// Warm captures are on unless `ARCADE_LENS_WARM_CAPTURE=0`.
+fn warm_capture_enabled() -> bool {
+    std::env::var_os("ARCADE_LENS_WARM_CAPTURE").is_none_or(|v| v != "0")
+}
+
+/// Starts a warm capture process (see [`STANDBY_GRACE`]).
+fn spawn_standby() -> Option<Child> {
+    let exe = exe().ok()?;
+    let mut cmd = arcade_link::process::command(exe);
+    cmd.args(["--window", "standby"]).stdin(std::process::Stdio::piped());
+    cmd.spawn().map_err(|e| crate::lens_debug!("warm capture: {e}")).ok()
+}
+
+/// Hands a capture to the warm process, if one is waiting. Returns it as the open capture, or `None` (start one
+/// the usual way).
+fn use_standby(standby: &mut Option<Child>, mode: crate::link::CaptureMode) -> Option<Child> {
+    use std::io::Write;
+    let mut c = standby.take()?;
+    if !matches!(c.try_wait(), Ok(None)) {
+        return None;
+    }
+    let sent = c.stdin.take().is_some_and(|mut stdin| writeln!(stdin, "capture {}", mode.hint()).and_then(|_| stdin.flush()).is_ok());
+    if sent {
+        crate::lens_debug!("capture from the warm process");
+        Some(c)
+    } else {
+        let _ = c.kill();
+        let _ = c.wait();
+        None
+    }
+}
+
 fn spawn(solo: &Solo) -> Option<Child> {
     let exe = match exe() {
         Ok(e) => e,
@@ -430,7 +480,8 @@ fn link_request(request: crate::link::GuiRequest) -> bool {
 
 /// Starts `solo`, or brings the previous one to the front if it is still open.
 /// The shortcut's and the tray's captures: one overlay at a time, never one over an overlay Link opened (LN-10).
-fn open_capture(slot: &mut Option<Child>, mode: crate::link::CaptureMode) {
+/// A warm process takes the capture when one is waiting.
+fn open_capture(slot: &mut Option<Child>, standby: &mut Option<Child>, mode: crate::link::CaptureMode) {
     let shortcut_open = slot.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None)));
     if !shortcut_open && plan_capture(false, link_children_open()) == Open::Focus {
         if hyprland::active() {
@@ -441,7 +492,11 @@ fn open_capture(slot: &mut Option<Child>, mode: crate::link::CaptureMode) {
         }
         return;
     }
-    open_once(slot, &Solo::Capture(mode));
+    if slot.as_mut().is_some_and(|c| matches!(c.try_wait(), Ok(None))) {
+        open_once(slot, &Solo::Capture(mode));
+        return;
+    }
+    *slot = use_standby(standby, mode).or_else(|| spawn(&Solo::Capture(mode)));
 }
 
 fn open_once(slot: &mut Option<Child>, solo: &Solo) {
@@ -593,11 +648,19 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
     let mut history_window: Option<Child> = None;
     // Captures that handed an action to a peer and wait, windowless, for it.
     let mut finishing: Vec<Child> = Vec::new();
+    // A warm capture process, started when a capture closes and gone after STANDBY_GRACE.
+    let mut standby: Option<Child> = None;
+    let mut capture_was_open = false;
     for cmd in rx {
         finishing.retain_mut(|c| matches!(c.try_wait(), Ok(None)));
-        for slot in [&mut capture, &mut settings_window, &mut history_window] {
+        for slot in [&mut capture, &mut settings_window, &mut history_window, &mut standby] {
             reap_exited(slot);
         }
+        let capture_open = capture.is_some();
+        if capture_was_open && !capture_open && standby.is_none() && warm_capture_enabled() {
+            standby = spawn_standby();
+        }
+        capture_was_open = capture_open;
         match cmd {
             Cmd::Tick => {}
             Cmd::CloseCapture(ack) => {
@@ -630,9 +693,9 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
             Cmd::Named(cmd) => {
                 crate::lens_debug!("command {cmd}");
                 match cmd {
-                    "capture" => open_capture(&mut capture, crate::link::CaptureMode::Palette),
-                    "capture-text" => open_capture(&mut capture, crate::link::CaptureMode::Text),
-                    "pick-color" => open_capture(&mut capture, crate::link::CaptureMode::Color),
+                    "capture" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Palette),
+                    "capture-text" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Text),
+                    "pick-color" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Color),
                     "settings" => open_once(&mut settings_window, &Solo::Settings(None)),
                     "history" => open_once(&mut history_window, &Solo::History),
                     // The overlay is its own process with nothing to save. Overlays Link opened close too (LN-11).
@@ -646,10 +709,12 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                         } else if link_children_open() {
                             close_link_children(std::time::Duration::from_secs(1));
                         } else {
-                            open_capture(&mut capture, crate::link::CaptureMode::Palette);
+                            open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Palette);
                         }
                     }
                     "reload" => {
+                        // A warm capture holds the settings it loaded.
+                        close_child(&mut standby);
                         let settings = config::load_settings(paths).unwrap_or_default();
                         crate::link::refresh(&settings);
                         crate::app::trayhost::set_link_enabled(settings.link.enabled);
@@ -693,10 +758,12 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                 crate::link::set_tray_state(if state == TrayState::Own && tray.is_none() { TrayState::None } else { state });
             }
             Cmd::Hub(Trigger::ShortcutSet { accelerator, reply }) => {
+                close_child(&mut standby);
                 let result = crate::app::hub::set_shortcut(paths, &accelerator, |a| shortcut.bind(a));
                 let _ = reply.send(result);
             }
             Cmd::Hub(Trigger::SettingsImport { inputs, reply }) => {
+                close_child(&mut standby);
                 let result = crate::app::hub::import_settings(paths, &inputs, |a| shortcut.bind(a));
                 if let Ok(settings) = config::load_settings(paths) {
                     crate::app::trayhost::set_link_enabled(settings.link.enabled);
@@ -708,7 +775,7 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
     }
     // Quit (or Restart) closes Lens's windows too; they are separate
     // processes and would otherwise outlive the app.
-    for slot in [&mut capture, &mut settings_window, &mut history_window] {
+    for slot in [&mut capture, &mut settings_window, &mut history_window, &mut standby] {
         close_child(slot);
     }
     shortcut.clear();
@@ -778,6 +845,57 @@ mod tests {
         assert!(!t.exited(), "the finishing job keeps running");
         t.kill();
         t.wait();
+    }
+
+    /// A warm capture starts on the background instance's `capture <mode>` line, and on nothing else.
+    #[test]
+    fn a_warm_capture_waits_for_its_line() {
+        use crate::link::CaptureMode;
+        let grace = std::time::Duration::from_secs(5);
+        assert_eq!(await_go(std::io::Cursor::new(b"capture color\n".to_vec()), grace), Some(CaptureMode::Color));
+        assert_eq!(await_go(std::io::Cursor::new(b"capture palette\n".to_vec()), grace), Some(CaptureMode::Palette));
+        // The background instance went away (end of input), or sent something else.
+        assert_eq!(await_go(std::io::empty(), grace), None);
+        assert_eq!(await_go(std::io::Cursor::new(b"quit\n".to_vec()), grace), None);
+        assert_eq!(await_go(std::io::Cursor::new(b"capture nonsense\n".to_vec()), grace), None);
+    }
+
+    /// Without a line within the grace it gives up (and the process exits), so Lens is back to its idle footprint.
+    #[test]
+    fn a_warm_capture_gives_up_after_its_grace() {
+        struct Silent;
+        impl std::io::Read for Silent {
+            fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+                std::thread::sleep(std::time::Duration::from_secs(30));
+                Ok(0)
+            }
+        }
+        let started = std::time::Instant::now();
+        assert_eq!(await_go(Silent, std::time::Duration::from_millis(100)), None);
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
+        assert_eq!(STANDBY_GRACE, std::time::Duration::from_secs(60));
+    }
+
+    /// The daemon hands a capture to a waiting warm process through its stdin; one that has exited is not used.
+    #[cfg(unix)]
+    #[test]
+    fn a_waiting_warm_process_takes_the_capture() {
+        let dir = std::env::temp_dir().join(format!("lens-warm-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("line");
+        let script = format!("read l; printf '%s' \"$l\" > '{}'", out.display());
+        let child = arcade_link::process::command("sh").args(["-c", &script]).stdin(std::process::Stdio::piped()).spawn().unwrap();
+        let mut standby = Some(child);
+        let mut taken = use_standby(&mut standby, crate::link::CaptureMode::Text).expect("the warm process takes it");
+        assert!(standby.is_none());
+        taken.wait().unwrap();
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), "capture text");
+
+        let mut gone = arcade_link::process::command("sh").args(["-c", "exit 0"]).stdin(std::process::Stdio::piped()).spawn().unwrap();
+        gone.wait().unwrap();
+        let mut standby = Some(gone);
+        assert!(use_standby(&mut standby, crate::link::CaptureMode::Palette).is_none(), "an exited warm process is not used");
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     /// LN-7: a pin's origin survives the trip to its own process.

@@ -4,6 +4,16 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-11
+
+### Fixed
+
+- **Windows: oversized OCR images.** Images exceeding `Windows.Media.Ocr.OcrEngine::MaxImageDimension()` are now proportionally downscaled before OCR with bounding boxes mapped back, instead of silently returning no text.
+- **Windows: interactive terminal action.** Opening a terminal or running a recognized command on Windows now spawns PowerShell with `CREATE_NEW_CONSOLE` so a visible interactive console opens instead of a hidden background process.
+- **Windows: reveal file in Explorer.** Revealing paths containing spaces now passes `/select,"<path>"` verbatim to `explorer.exe` so Explorer highlights the file instead of opening Documents.
+- **Windows: capture overlay stacking.** Fullscreen capture, color pick, and analyze solo windows now set `always_on_top` so they stay above other always-on-top windows.
+- **Windows: tray icon theme & CLI polish.** The tray icon now reads `SystemUsesLightTheme` so it remains legible on a light Windows taskbar, `--status` exits with code `3` when Lens is not running, and `--help` uses platform-neutral `--install` wording.
+
 ## [1.2.0] - 2026-12-02
 
 ### Added

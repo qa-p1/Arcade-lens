@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "app": "arcade.lens",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "groups": [
     {
       "title": "Global",

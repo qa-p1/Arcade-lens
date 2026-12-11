@@ -1345,7 +1345,12 @@ pub fn run_solo(paths: Paths, solo: wayland::Solo) -> Result<(), String> {
     let fullscreen = matches!(solo, Solo::Capture(_) | Solo::Pick(_) | Solo::Analyze(_));
     let root = match &solo {
         Solo::Capture(_) | Solo::Pick(_) | Solo::Analyze(_) => {
-            let b = ViewportBuilder::default().with_title("Arcade Lens").with_app_id(crate::link::OS_ID).with_decorations(false).with_fullscreen(true);
+            let b = ViewportBuilder::default()
+                .with_title("Arcade Lens")
+                .with_app_id(crate::link::OS_ID)
+                .with_decorations(false)
+                .with_fullscreen(true)
+                .with_always_on_top();
             // Hyprland shows the first frame before making the window full
             // screen; drawn at the default size, it flashes in a corner.
             match lens_platform::hyprland::active().then(lens_platform::hyprland::focused_monitor_size).flatten() {

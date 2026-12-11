@@ -35,17 +35,24 @@ impl OcrEngine for WindowsOcr {
             .find_map(|l| Language::CreateLanguage(&HSTRING::from(l.as_str())).ok().and_then(|lang| WinOcr::TryCreateFromLanguage(&lang).ok()))
             .map_or_else(|| WinOcr::TryCreateFromUserProfileLanguages().map_err(e), Ok)?;
         let max = WinOcr::MaxImageDimension().map_err(e)?;
-        if image.width() > max || image.height() > max {
-            return Err(LensError::InvalidInput(format!("selection exceeds {max}px, the Windows OCR limit")));
-        }
-        let mut bgra = image.as_raw().clone();
+        let (work, inv_scale): (std::borrow::Cow<'_, RgbaImage>, f32) = if image.width() > max || image.height() > max {
+            let longest = image.width().max(image.height()) as f64;
+            let scale = (max as f64) / longest;
+            let new_w = ((image.width() as f64 * scale).round() as u32).clamp(1, max);
+            let new_h = ((image.height() as f64 * scale).round() as u32).clamp(1, max);
+            let resized = image::imageops::resize(image, new_w, new_h, image::imageops::FilterType::Triangle);
+            (std::borrow::Cow::Owned(resized), (1.0 / scale) as f32)
+        } else {
+            (std::borrow::Cow::Borrowed(image), 1.0)
+        };
+        let mut bgra = work.as_raw().clone();
         for px in bgra.as_chunks_mut::<4>().0 {
             px.swap(0, 2);
         }
         let writer = DataWriter::new().map_err(e)?;
         writer.WriteBytes(&bgra).map_err(e)?;
         let buffer = writer.DetachBuffer().map_err(e)?;
-        let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, image.width() as i32, image.height() as i32).map_err(e)?;
+        let bitmap = SoftwareBitmap::CreateCopyFromBuffer(&buffer, BitmapPixelFormat::Bgra8, work.width() as i32, work.height() as i32).map_err(e)?;
         cancel.check()?;
         let result = engine.RecognizeAsync(&bitmap).map_err(e)?.join().map_err(e)?;
         let mut layout = TextLayout::default();
@@ -58,18 +65,26 @@ impl OcrEngine for WindowsOcr {
             for j in 0..words_view.Size().map_err(e)? {
                 let w = words_view.GetAt(j).map_err(e)?;
                 let r = w.BoundingRect().map_err(e)?;
-                x0 = x0.min(r.X);
-                y0 = y0.min(r.Y);
-                x1 = x1.max(r.X + r.Width);
-                y1 = y1.max(r.Y + r.Height);
+                let rx = r.X * inv_scale;
+                let ry = r.Y * inv_scale;
+                let rw = r.Width * inv_scale;
+                let rh = r.Height * inv_scale;
+                x0 = x0.min(rx);
+                y0 = y0.min(ry);
+                x1 = x1.max(rx + rw);
+                y1 = y1.max(ry + rh);
                 // Windows OCR does not expose per-word confidence.
                 words.push(Word {
                     text: w.Text().map_err(e)?.to_string(),
-                    bbox: Rect::new(r.X as i32, r.Y as i32, r.Width as u32, r.Height as u32),
+                    bbox: Rect::new(rx.round() as i32, ry.round() as i32, rw.round() as u32, rh.round() as u32),
                     confidence: 0.9,
                 });
             }
-            let bbox = if words.is_empty() { Rect::default() } else { Rect::new(x0 as i32, y0 as i32, (x1 - x0) as u32, (y1 - y0) as u32) };
+            let bbox = if words.is_empty() {
+                Rect::default()
+            } else {
+                Rect::new(x0.round() as i32, y0.round() as i32, (x1 - x0).round() as u32, (y1 - y0).round() as u32)
+            };
             layout.lines.push(TextLine { text: line.Text().map_err(e)?.to_string(), bbox, words });
         }
         Ok(layout)

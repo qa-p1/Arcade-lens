@@ -275,7 +275,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 | once_cell | 1.21.4 | MIT OR Apache-2.0 | all | https://github.com/matklad/once_cell |
 | option-ext | 0.2.0 | MPL-2.0 | all | https://github.com/soc/option-ext.git |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | Linux | https://github.com/danieldg/ordered-stream |
-| owned_ttf_parser | 0.25.1 | Apache-2.0 | all | https://github.com/alexheretic/owned-ttf-parser |
+| owned_ttf_parser | 0.25.3 | Apache-2.0 | all | https://github.com/alexheretic/owned-ttf-parser |
 | parking | 2.2.1 | Apache-2.0 OR MIT | Linux | https://github.com/smol-rs/parking |
 | parking_lot | 0.12.5 | MIT OR Apache-2.0 | all | https://github.com/Amanieu/parking_lot |
 | parking_lot_core | 0.9.12 | MIT OR Apache-2.0 | all | https://github.com/Amanieu/parking_lot |
@@ -474,7 +474,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 
 ## Licence texts
 
-### 1. Used by ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.1, pin-project-lite 0.2.19, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
+### 1. Used by ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.3, pin-project-lite 0.2.19, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
 
 ```text
                                  Apache License

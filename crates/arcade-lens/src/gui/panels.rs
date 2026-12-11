@@ -34,6 +34,12 @@ fn pivot(ctx: &egui::Context, id: &str, sel: egui::Rect, pos: Pos2) -> Pos2 {
     egui::Rect::from_min_size(pos, size).clamp(sel.center())
 }
 
+/// A panel's area at `pos` next to the selection, entering with the motion spec.
+fn panel_area<R>(ctx: &egui::Context, id: &str, progress: f32, sel: egui::Rect, pos: Pos2, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let area = egui::Area::new(egui::Id::new(id)).order(egui::Order::Foreground).fixed_pos(pos);
+    super::motion::enter_area(ctx, area, pivot(ctx, id, sel, pos), progress, add)
+}
+
 /// Places a tall side panel to the right (or left) of the selection.
 fn place_side(screen: egui::Rect, sel: egui::Rect, size: Vec2) -> Pos2 {
     let x = if sel.max.x + GAP + size.x <= screen.max.x - 8.0 {
@@ -147,7 +153,7 @@ fn primary(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect,
     let mut clicked: Option<PaletteEntry> = None;
     let mut more = false;
     let mut install_ocr = false;
-    let resp = super::motion::enter_area(ctx, egui::Area::new(egui::Id::new("lens-palette")).order(egui::Order::Foreground).fixed_pos(pos), pivot(ctx, "lens-palette", sel, pos), ov.enter_progress(), |ui| {
+    let resp = panel_area(ctx, "lens-palette", ov.enter_progress(), sel, pos, |ui| {
         theme::panel_frame().show(ui, |ui| {
             header(ui, ov);
             ui.add_space(4.0);
@@ -284,7 +290,7 @@ fn expanded(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect
     let follow = ctx.data(|d| d.get_temp::<((usize, usize), u64)>(follow_id)).is_none_or(|(last, at)| last != shown || at + 1 < pass);
     ctx.data_mut(|d| d.insert_temp(follow_id, (shown, pass)));
     let c = theme::c();
-    super::motion::enter_area(ctx, egui::Area::new(egui::Id::new("lens-expanded")).order(egui::Order::Foreground).fixed_pos(pos), pivot(ctx, "lens-expanded", sel, pos), ov.enter_progress(), |ui| {
+    panel_area(ctx, "lens-expanded", ov.enter_progress(), sel, pos, |ui| {
         theme::panel_frame().show(ui, |ui| {
             ui.set_width(size.x - 16.0);
             // The filter field: 44 px with the kit search icon.
@@ -472,7 +478,7 @@ fn confirm(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect,
     let mut cancel = false;
     let c = theme::c();
     let kit = theme::kit();
-    super::motion::enter_area(ctx, egui::Area::new(egui::Id::new("lens-confirm")).order(egui::Order::Foreground).fixed_pos(pos), pivot(ctx, "lens-confirm", sel, pos), ov.enter_progress(), |ui| {
+    panel_area(ctx, "lens-confirm", ov.enter_progress(), sel, pos, |ui| {
         theme::panel_frame().inner_margin(egui::Margin::same(16)).show(ui, |ui| {
             ui.set_max_width(size.x);
             ui.label(RichText::new(&title).font(theme::font(text::TITLE_SM)).color(c.text));
@@ -517,7 +523,7 @@ fn choice(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect, 
     let pos = place(screen, sel, size);
     let mut picked = None;
     let c = theme::c();
-    super::motion::enter_area(ctx, egui::Area::new(egui::Id::new("lens-choice")).order(egui::Order::Foreground).fixed_pos(pos), pivot(ctx, "lens-choice", sel, pos), ov.enter_progress(), |ui| {
+    panel_area(ctx, "lens-choice", ov.enter_progress(), sel, pos, |ui| {
         theme::panel_frame().show(ui, |ui| {
             ui.set_width(size.x - 16.0);
             ui.horizontal(|ui| {
@@ -568,7 +574,7 @@ fn result(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect, 
     let mut action: Option<ResultAction> = None;
     let c = theme::c();
     let kit = theme::kit();
-    super::motion::enter_area(ctx, egui::Area::new(egui::Id::new("lens-result")).order(egui::Order::Foreground).fixed_pos(pos), pivot(ctx, "lens-result", sel, pos), ov.enter_progress(), |ui| {
+    panel_area(ctx, "lens-result", ov.enter_progress(), sel, pos, |ui| {
         theme::panel_frame().inner_margin(egui::Margin::same(12)).show(ui, |ui| {
             ui.set_max_width(size.x);
             ui.label(RichText::new(&title).font(theme::font(text::HEADING)).color(c.text));

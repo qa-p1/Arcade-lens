@@ -164,6 +164,11 @@ pub struct Overlay {
     /// Set for Arcade Link's `lens.capture`: the first selection is handed
     /// back to the caller and the overlay closes, without the palette.
     pub pick: Option<crate::link::PickTarget>,
+    /// When the panel next to the selection (and the selection's handles) appeared; `None` while hidden. Drives
+    /// their enter motion. Switching panels with the keyboard keeps it, so that is not animated.
+    panel_since: Option<Instant>,
+    /// When the selection's size label appeared.
+    label_since: Option<Instant>,
 }
 
 pub fn cap_label(c: &Capability) -> String {
@@ -262,6 +267,8 @@ impl Overlay {
             history_saved: false,
             open_settings: None,
             pick: None,
+            panel_since: None,
+            label_since: None,
         }
     }
 
@@ -669,6 +676,18 @@ impl Overlay {
         let hover_px = hover.map(to_px).map(|(x, y)| (x.clamp(0, view_size.0 - 1), y.clamp(0, view_size.1 - 1)));
         self.pointer(env, &ctx, &bg, mon, hover_px, view_size, ppp);
 
+        // Enter motion: the panel and handles appear once a selection settles, the size label once one exists.
+        let now = Instant::now();
+        let panel_visible = self.sel.is_some() && self.drag.is_none() && !self.measure;
+        self.panel_since = if panel_visible { Some(self.panel_since.unwrap_or(now)) } else { None };
+        let has_rect = self.sel.is_some() || (self.measure && self.measure_rect.is_some());
+        self.label_since = if has_rect { Some(self.label_since.unwrap_or(now)) } else { None };
+        let chrome = |since: Option<Instant>| since.map_or(1.0, |s| super::motion::ease_out(super::motion::progress(s, super::motion::CHROME, now)));
+        let (handles_alpha, label_alpha) = (chrome(self.panel_since), chrome(self.label_since));
+        if handles_alpha < 1.0 || label_alpha < 1.0 {
+            ctx.request_repaint();
+        }
+
         // --- Paint ---
         theme::sync(&ctx);
         let c = theme::c();
@@ -687,10 +706,13 @@ impl Overlay {
                 ] {
                     painter.rect_filled(d, 0.0, c.scrim);
                 }
+                // The frame itself follows the pointer exactly; only its chrome fades in.
                 theme::selection_outline(&painter, r, 1.0);
                 if self.drag.is_none() && self.sel.as_ref().is_some_and(|s| s.mon == mon) && !self.measure {
+                    let mut handles = painter.clone();
+                    handles.multiply_opacity(handles_alpha);
                     for h in handle_points(r) {
-                        theme::handle(&painter, h.1);
+                        theme::handle(&handles, h.1);
                     }
                 }
                 let size = sel_rect.unwrap();
@@ -700,7 +722,9 @@ impl Overlay {
                 } else {
                     (r.left_top() + Vec2::new(8.0, 8.0), Align2::LEFT_TOP)
                 };
-                theme::label_chip(&painter, anchor.0, anchor.1, &label, true);
+                let mut chip = painter.clone();
+                chip.multiply_opacity(label_alpha);
+                theme::label_chip(&chip, anchor.0, anchor.1, &label, true);
             }
             None => {
                 painter.rect_filled(screen, 0.0, c.scrim.gamma_multiply(0.55));
@@ -1170,6 +1194,11 @@ impl Overlay {
 
     pub fn palette_size_mut(&mut self) -> &mut Vec2 {
         &mut self.palette_size
+    }
+
+    /// Linear 0..=1 progress of the panel's enter motion (1 once entered, or with reduced motion).
+    pub fn enter_progress(&self) -> f32 {
+        self.panel_since.map_or(1.0, |s| super::motion::progress(s, super::motion::ENTER, Instant::now()))
     }
 
     pub fn palette_size(&self) -> Vec2 {

@@ -286,7 +286,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 | phf | 0.12.1 | MIT | all | https://github.com/rust-phf/rust-phf |
 | phf_shared | 0.12.1 | MIT | all | https://github.com/rust-phf/rust-phf |
 | pico-args | 0.5.0 | MIT | all | https://github.com/RazrFalcon/pico-args |
-| pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | all | https://github.com/taiki-e/pin-project-lite |
+| pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | all | https://github.com/taiki-e/pin-project-lite |
 | png | 0.18.1 | MIT OR Apache-2.0 | all | https://github.com/image-rs/image-png |
 | polling | 3.11.0 | Apache-2.0 OR MIT | Linux | https://github.com/smol-rs/polling |
 | polycool | 0.4.0 | MIT OR Apache-2.0 | all | https://github.com/linebender/kurbo |
@@ -336,10 +336,10 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 | security-framework | 3.7.0 | MIT OR Apache-2.0 | macOS | https://github.com/kornelski/rust-security-framework |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 | macOS | https://github.com/kornelski/rust-security-framework |
 | semver | 1.0.28 | MIT OR Apache-2.0 | all | https://github.com/dtolnay/semver |
-| serde | 1.0.229 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/json |
+| serde | 1.0.230 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/serde |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 | all | https://github.com/serde-rs/json |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 | Linux | https://github.com/dtolnay/serde-repr |
 | serde_spanned | 1.1.3 | MIT OR Apache-2.0 | all | https://github.com/toml-rs/toml |
 | sha2 | 0.11.1 | MIT OR Apache-2.0 | all | https://github.com/RustCrypto/hashes |
@@ -474,7 +474,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 
 ## Licence texts
 
-### 1. Used by ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.1, pin-project-lite 0.2.18, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
+### 1. Used by ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.1, pin-project-lite 0.2.19, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
 
 ```text
                                  Apache License
@@ -878,7 +878,7 @@ AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT
 OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### 4. Used by adler2 2.0.1, anyhow 1.0.104, async-recursion 1.2.0, async-trait 0.1.92, displaydoc 0.2.7, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, glow 0.16.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project-lite 0.2.18, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_repr 0.1.21, smol_str 0.2.2, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
+### 4. Used by adler2 2.0.1, anyhow 1.0.104, async-recursion 1.2.0, async-trait 0.1.92, displaydoc 0.2.7, endi 1.1.1, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.6.1, glow 0.16.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, linux-raw-sys 0.4.15, once_cell 1.21.4, ordered-stream 0.2.0, parking 2.2.1, paste 1.0.15, pastey 0.2.3, pin-project-lite 0.2.19, polling 3.11.0, proc-macro-crate 3.5.0, proc-macro2 1.0.107, quote 1.0.47, rustix 0.38.44, rustix 1.1.6, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, smol_str 0.2.2, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1, x11-dl 2.21.0, zmij 1.0.23, zvariant_utils 4.2.0
 
 ```text
 Permission is hereby granted, free of charge, to any
@@ -1202,7 +1202,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.2.0 (vendored files), arcade-link 1.2.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
+### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.2.0 (vendored files), arcade-link 1.2.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
 
 ```text
                               Apache License

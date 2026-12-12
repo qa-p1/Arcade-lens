@@ -159,6 +159,8 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         // Internal: one window in its own process (Wayland).
+        // Internal: a capture process started ahead of use, kept for a short grace after a capture (warm capture).
+        Some("window") if args.get(1).map(String::as_str) == Some("standby") => gui::run_standby(Paths::discover()),
         Some("window") => {
             let kind = args.get(1).map(String::as_str).unwrap_or_default();
             let image = || args.get(2).map(PathBuf::from).ok_or_else(|| format!("{kind} needs an image path"));

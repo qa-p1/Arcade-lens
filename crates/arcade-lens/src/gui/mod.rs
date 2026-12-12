@@ -14,6 +14,7 @@ pub mod glyphs;
 pub mod history;
 pub mod keys;
 pub mod measure;
+pub mod motion;
 pub mod overlay;
 pub mod panels;
 pub mod pins;

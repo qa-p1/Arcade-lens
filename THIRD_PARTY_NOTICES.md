@@ -55,7 +55,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 
 | Crate | Version | Licence | Ships on | Source |
 |---|---|---|---|---|
-| ab_glyph | 0.2.32 | Apache-2.0 | all | https://github.com/alexheretic/ab-glyph |
+| ab_glyph | 0.2.33 | Apache-2.0 | all | https://github.com/alexheretic/ab-glyph |
 | ab_glyph_rasterizer | 0.1.10 | Apache-2.0 | all | https://github.com/alexheretic/ab-glyph |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | all | https://github.com/oyvindln/adler2 |
 | ahash | 0.8.12 | MIT OR Apache-2.0 | all | https://github.com/tkaitchuck/ahash |
@@ -474,7 +474,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 
 ## Licence texts
 
-### 1. Used by ab_glyph 0.2.32, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.3, pin-project-lite 0.2.19, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
+### 1. Used by ab_glyph 0.2.33, ab_glyph_rasterizer 0.1.10, arboard 3.7.0, fdeflate 0.3.7, half 2.7.1, image 0.25.8, image-webp 0.2.4, miniz_oxide 0.8.9, miniz_oxide 0.9.1, owned_ttf_parser 0.25.3, pin-project-lite 0.2.19, raw-window-handle 0.6.2, resvg 0.50.0, simdutf8 0.1.5, usvg 0.50.0, widestring 1.2.1
 
 ```text
                                  Apache License

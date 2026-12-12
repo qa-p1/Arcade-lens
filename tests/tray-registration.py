@@ -223,11 +223,18 @@ def main():
         exported = dbus.Interface(watcher.bus.get_object(name, str(properties.Get(ITEM, "Menu"))), MENU)
         _, layout = exported.GetLayout(dbus.Int32(0), dbus.Int32(-1), dbus.Array([], signature="s"))
         labels = {str(node[1]["label"]): int(node[0]) for node in layout[2] if "label" in node[1]}
+        # UI-3: Restart (and Open logs) live in a Troubleshooting submenu; clicks find them there too.
+        for node in layout[2]:
+            for child in node[2]:
+                if "label" in child[1]:
+                    labels[str(child[1]["label"])] = int(child[0])
         assert {"Settings", "Restart Arcade " + app.title(), "Quit Arcade " + app.title()} <= labels.keys()
-        # STANDARD's tray: Open, the app's actions, Settings, a separator, Restart, Quit.
+        # STANDARD's tray: Open, the app's actions, Settings, a separator, Troubleshooting, Quit.
         order = [str(node[1].get("label", "separator")) for node in layout[2]]
-        assert order == ["Open Arcade Lens", "Capture text", "Pick color", "Settings", "separator",
-                         "Restart Arcade Lens", "Quit Arcade Lens"], order
+        assert order == ["Open Arcade Lens", "Capture text", "Pick color", "History", "Settings", "separator",
+                         "Troubleshooting", "Quit Arcade Lens"], order
+        troubleshooting = next(node for node in layout[2] if node[1].get("label") == "Troubleshooting")
+        assert [str(c[1].get("label")) for c in troubleshooting[2]] == ["Restart Arcade Lens", "Open logs"]
         return exported, labels
 
     def click(label):

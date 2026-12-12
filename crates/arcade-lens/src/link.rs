@@ -77,7 +77,10 @@ pub fn document(settings: &Settings, paths: &Paths) -> arcade_link::manifest::Ma
         manifest: manifest(settings),
         additions: ManifestAdditions {
             menu: crate::app::hub::menu_items(),
-            events: vec![EventInfo { id: TEXT_CAPTURED.into(), title: "Lens captures text".into(), gives: Some("text/plain".into()) }],
+            events: vec![
+                EventInfo { id: TEXT_CAPTURED.into(), title: "Lens captures text".into(), gives: Some("text/plain".into()) },
+                EventInfo { id: SHORTCUT_USED.into(), title: "Arcade Lens shortcut pressed".into(), gives: None },
+            ],
             logs: Some(paths.data.join("logs").to_string_lossy().into_owned()),
             docs: Some(Docs { version: env!("CARGO_PKG_VERSION").into() }),
             install: Some(crate::app::installer::method()),
@@ -475,7 +478,11 @@ fn ipc_command(paths: &Paths, command: &str) -> Result<String, LinkError> {
 
 impl Handler for LensHandler {
     fn status(&self) -> Value {
-        json!({ "mode": if self.background { "background" } else { "foreground" }, "tray": tray_state_name() })
+        json!({
+            "mode": if self.background { "background" } else { "foreground" },
+            "tray": tray_state_name(),
+            "firstFrameMs": crate::perf::json(),
+        })
     }
 
     fn methods(&self) -> Vec<String> {
@@ -676,6 +683,17 @@ pub fn publish_event(event: &str, data: Value) {
     }
 }
 
+/// Suite event: Lens's own global shortcut fired (`{text: "capture"}`, the shortcut's id). Tools' tour uses it.
+pub const SHORTCUT_USED: &str = "shortcut.used";
+
+/// Sends [`SHORTCUT_USED`] from the background instance, which owns the shortcut. Nothing is sent while the Link
+/// is off or nothing listens.
+pub fn publish_shortcut_used() {
+    if let Some(p) = slot().lock().unwrap_or_else(|e| e.into_inner()).clone() {
+        std::thread::spawn(move || p.publish_event(SHORTCUT_USED, json!({ "text": "capture" })));
+    }
+}
+
 /// The IPC command a capture window sends with its event.
 pub const EVENT_COMMAND: &str = "event ";
 
@@ -865,7 +883,10 @@ mod tests {
         let paths = Paths { config: "unused-config".into(), data: "unused-data".into() };
         for (background, mode) in [(true, "background"), (false, "foreground")] {
             let handler = LensHandler { paths: paths.clone(), background };
-            assert_eq!(handler.status(), json!({ "mode": mode, "tray": tray_state_name() }));
+            let status = handler.status();
+            assert_eq!(status["mode"], json!(mode));
+            assert_eq!(status["tray"], json!(tray_state_name()));
+            assert!(crate::perf::FirstFrameStats::new().to_json().as_object().unwrap().keys().all(|k| status["firstFrameMs"].get(k).is_some()), "PERF-3: firstFrameMs");
         }
     }
 

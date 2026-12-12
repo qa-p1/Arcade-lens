@@ -1,5 +1,6 @@
 //! The tray icon: shows that Lens is running in the background and gives
-//! quick access to capture, settings, restart and quit. Its tooltip is the
+//! quick access to capture, history, settings and quit; Restart and the logs
+//! are under Troubleshooting (UI-3: the main menu shows no machinery). Its tooltip is the
 //! tagline; a click captures (Windows, Linux); on macOS it opens the menu.
 //!
 //! Linux uses StatusNotifierItem over D-Bus (KDE, Waybar, Quickshell, GNOME
@@ -12,20 +13,34 @@ pub enum TrayEvent {
     Capture,
     CaptureText,
     PickColor,
+    History,
     Settings,
     Restart,
+    OpenLogs,
     Quit,
 }
 
-/// The tray menu, in the standard order (`None` is a separator).
-pub const MENU: [Option<(&str, TrayEvent)>; 7] = [
-    Some(("Open Arcade Lens", TrayEvent::Capture)),
-    Some(("Capture text", TrayEvent::CaptureText)),
-    Some(("Pick color", TrayEvent::PickColor)),
-    Some(("Settings", TrayEvent::Settings)),
-    None,
-    Some(("Restart Arcade Lens", TrayEvent::Restart)),
-    Some(("Quit Arcade Lens", TrayEvent::Quit)),
+/// One entry of the tray menu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MenuEntry {
+    Item(&'static str, TrayEvent),
+    Separator,
+    Submenu(&'static str, &'static [(&'static str, TrayEvent)]),
+}
+
+/// Restart and the logs: kept out of the main menu (UI-3), still one submenu away.
+pub const TROUBLESHOOTING: [(&str, TrayEvent); 2] = [("Restart Arcade Lens", TrayEvent::Restart), ("Open logs", TrayEvent::OpenLogs)];
+
+/// The tray menu, in the standard order.
+pub const MENU: [MenuEntry; 8] = [
+    MenuEntry::Item("Open Arcade Lens", TrayEvent::Capture),
+    MenuEntry::Item("Capture text", TrayEvent::CaptureText),
+    MenuEntry::Item("Pick color", TrayEvent::PickColor),
+    MenuEntry::Item("History", TrayEvent::History),
+    MenuEntry::Item("Settings", TrayEvent::Settings),
+    MenuEntry::Separator,
+    MenuEntry::Submenu("Troubleshooting", &TROUBLESHOOTING),
+    MenuEntry::Item("Quit Arcade Lens", TrayEvent::Quit),
 ];
 
 /// A square icon as unpremultiplied RGBA.
@@ -85,10 +100,10 @@ impl Drop for Tray {
 
 #[cfg(target_os = "linux")]
 mod sni {
-    use ksni::menu::StandardItem;
+    use ksni::menu::{StandardItem, SubMenu};
     use ksni::{Icon, MenuItem, ToolTip};
 
-    use super::{TrayEvent, TrayIcon, MENU};
+    use super::{MenuEntry, TrayEvent, TrayIcon, MENU};
 
     pub struct Item {
         icons: Vec<Icon>,
@@ -150,7 +165,18 @@ mod sni {
         }
 
         fn menu(&self) -> Vec<MenuItem<Self>> {
-            MENU.iter().map(|item| item.map_or(MenuItem::Separator, |(label, event)| Self::action(label, event))).collect()
+            MENU.iter()
+                .map(|entry| match *entry {
+                    MenuEntry::Item(label, event) => Self::action(label, event),
+                    MenuEntry::Separator => MenuItem::Separator,
+                    MenuEntry::Submenu(label, items) => SubMenu {
+                        label: label.into(),
+                        submenu: items.iter().map(|&(label, event)| Self::action(label, event)).collect(),
+                        ..Default::default()
+                    }
+                    .into(),
+                })
+                .collect()
         }
     }
 }
@@ -159,10 +185,10 @@ mod sni {
 mod native {
     use std::sync::Arc;
 
-    use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem};
+    use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, PredefinedMenuItem, Submenu};
     use tray_icon::{Icon, MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 
-    use super::{TrayEvent, TrayIcon, MENU};
+    use super::{MenuEntry, TrayEvent, TrayIcon, MENU};
 
     pub struct Native {
         icon: tray_icon::TrayIcon,
@@ -173,14 +199,23 @@ mod native {
             let on_event: Arc<dyn Fn(TrayEvent) + Send + Sync> = on_event.into();
             let menu = Menu::new();
             let mut actions: Vec<(MenuId, TrayEvent)> = Vec::new();
-            for item in MENU {
-                match item {
-                    Some((label, event)) => {
-                        let entry = MenuItem::new(label, true, None);
-                        actions.push((entry.id().clone(), event));
-                        menu.append(&entry).map_err(|e| e.to_string())?;
+            for entry in MENU {
+                match entry {
+                    MenuEntry::Item(label, event) => {
+                        let item = MenuItem::new(label, true, None);
+                        actions.push((item.id().clone(), event));
+                        menu.append(&item).map_err(|e| e.to_string())?;
                     }
-                    None => menu.append(&PredefinedMenuItem::separator()).map_err(|e| e.to_string())?,
+                    MenuEntry::Separator => menu.append(&PredefinedMenuItem::separator()).map_err(|e| e.to_string())?,
+                    MenuEntry::Submenu(label, items) => {
+                        let sub = Submenu::new(label, true);
+                        for &(label, event) in items {
+                            let item = MenuItem::new(label, true, None);
+                            actions.push((item.id().clone(), event));
+                            sub.append(&item).map_err(|e| e.to_string())?;
+                        }
+                        menu.append(&sub).map_err(|e| e.to_string())?;
+                    }
                 }
             }
             let f = on_event.clone();
@@ -226,8 +261,26 @@ mod tests {
 
     #[test]
     fn menu_follows_the_standard_order_and_words() {
-        let labels: Vec<&str> = MENU.iter().map(|i| i.map_or("—", |(l, _)| l)).collect();
-        assert_eq!(labels, ["Open Arcade Lens", "Capture text", "Pick color", "Settings", "—", "Restart Arcade Lens", "Quit Arcade Lens"]);
-        assert_eq!(MENU[0].map(|(_, e)| e), Some(TrayEvent::Capture));
+        let labels: Vec<&str> = MENU
+            .iter()
+            .map(|e| match e {
+                MenuEntry::Item(l, _) | MenuEntry::Submenu(l, _) => *l,
+                MenuEntry::Separator => "—",
+            })
+            .collect();
+        assert_eq!(labels, ["Open Arcade Lens", "Capture text", "Pick color", "History", "Settings", "—", "Troubleshooting", "Quit Arcade Lens"]);
+        assert_eq!(MENU[0], MenuEntry::Item("Open Arcade Lens", TrayEvent::Capture));
+    }
+
+    /// UI-3: Restart is not in the main menu; it and the logs are under Troubleshooting.
+    #[test]
+    fn restart_lives_under_troubleshooting() {
+        assert!(!MENU.iter().any(|e| matches!(e, MenuEntry::Item(_, TrayEvent::Restart))));
+        let sub = MENU.iter().find_map(|e| match e {
+            MenuEntry::Submenu("Troubleshooting", items) => Some(*items),
+            _ => None,
+        });
+        let events: Vec<TrayEvent> = sub.expect("a Troubleshooting submenu").iter().map(|&(_, e)| e).collect();
+        assert_eq!(events, [TrayEvent::Restart, TrayEvent::OpenLogs]);
     }
 }

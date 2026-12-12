@@ -15,6 +15,7 @@ mod host;
 mod icon;
 mod link;
 mod net;
+mod perf;
 #[cfg(test)]
 mod testdata;
 
@@ -143,7 +144,9 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("capture" | "show") => {
-            if !tell_running("capture") {
+            // `--capture --shortcut`: the Hyprland bind Lens sets, so the background instance knows its shortcut fired.
+            let command = if args.get(1).is_some_and(|a| a == "--shortcut") { "shortcut" } else { "capture" };
+            if !tell_running(command) {
                 resident(Some(gui::Trigger::Capture))?;
             }
             Ok(())

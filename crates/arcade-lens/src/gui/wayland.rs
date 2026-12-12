@@ -372,7 +372,7 @@ impl Shortcut {
         self.clear();
         let Some(s) = wanted else { return };
         let exe = exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|_| "arcade-lens".into());
-        match hyprland::bind(&s, &format!("{} --capture", hyprland::shell_quote(&exe))) {
+        match hyprland::bind(&s, &format!("{} --capture --shortcut", hyprland::shell_quote(&exe))) {
             Ok(b) => {
                 crate::lens_debug!("bound {s} in Hyprland");
                 self.bound = Some((s, b));
@@ -416,7 +416,7 @@ impl Shortcut {
         if let Some(s) = accelerator {
             let exe = exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|_| "arcade-lens".into());
             let binding =
-                hyprland::bind(s, &format!("{} --capture", hyprland::shell_quote(&exe))).map_err(|e| arcade_link::LinkError::unavailable(e.to_string()))?;
+                hyprland::bind(s, &format!("{} --capture --shortcut", hyprland::shell_quote(&exe))).map_err(|e| arcade_link::LinkError::unavailable(e.to_string()))?;
             self.bound = Some((s.to_string(), binding));
         }
         Ok(crate::app::hub::apply_result(ShortcutVia::HyprlandRuntime, None))
@@ -496,6 +496,8 @@ fn open_capture(slot: &mut Option<Child>, standby: &mut Option<Child>, mode: cra
         open_once(slot, &Solo::Capture(mode));
         return;
     }
+    // PERF-3: from here to the capture's first painted frame.
+    crate::perf::requested();
     *slot = use_standby(standby, mode).or_else(|| spawn(&Solo::Capture(mode)));
 }
 
@@ -579,6 +581,12 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
         if let Some(pid) = cmd.strip_prefix("detach:").and_then(|p| p.parse().ok()) {
             return if send(Cmd::Detach(pid)) { "ok".into() } else { "busy".into() };
         }
+        if cmd == crate::perf::FIRST_FRAME_COMMAND {
+            if let Some(ms) = crate::perf::painted() {
+                crate::lens_debug!("capture's first frame after {ms} ms");
+            }
+            return "ok".into();
+        }
         if cmd == "status" {
             let (reply, answer) = mpsc::sync_channel(1);
             return if send(Cmd::Status(reply)) { answer.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or_default() } else { String::new() };
@@ -590,6 +598,7 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
             "hide" => "hide",
             "toggle" => "toggle",
             "capture" => "capture",
+            "shortcut" => "shortcut",
             "capture-text" => "capture-text",
             "pick-color" => "pick-color",
             "settings" => "settings",
@@ -627,7 +636,7 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                 shortcut.native = Some((native, None));
                 let t = std::sync::Mutex::new(tx.clone());
                 lens_platform::shortcut::on_pressed(move |_| {
-                    let _ = t.lock().unwrap_or_else(|e| e.into_inner()).send(Cmd::Named("capture"));
+                    let _ = t.lock().unwrap_or_else(|e| e.into_inner()).send(Cmd::Named("shortcut"));
                 });
             }
             Err(e) => notify(&format!("Couldn't register the global shortcut. {e}")),
@@ -694,6 +703,10 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                 crate::lens_debug!("command {cmd}");
                 match cmd {
                     "capture" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Palette),
+                    "shortcut" => {
+                        crate::link::publish_shortcut_used();
+                        open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Palette);
+                    }
                     "capture-text" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Text),
                     "pick-color" => open_capture(&mut capture, &mut standby, crate::link::CaptureMode::Color),
                     "settings" => open_once(&mut settings_window, &Solo::Settings(None)),
@@ -726,6 +739,7 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                         hyprland::add_window_rules(WINDOW_RULES);
                         shortcut.apply(paths);
                     }
+                    "open-logs" => super::open_logs(&paths.data.join("logs")),
                     "restart" if background::restart() => break,
                     "quit" => break,
                     _ => {}
@@ -740,8 +754,10 @@ pub fn daemon(paths: &Paths, initial: Option<Trigger>) -> Result<(), String> {
                                 TrayEvent::Capture => "capture",
                                 TrayEvent::CaptureText => "capture-text",
                                 TrayEvent::PickColor => "pick-color",
+                                TrayEvent::History => "history",
                                 TrayEvent::Settings => "settings",
                                 TrayEvent::Restart => "restart",
+                                TrayEvent::OpenLogs => "open-logs",
                                 TrayEvent::Quit => "quit",
                             }));
                         });

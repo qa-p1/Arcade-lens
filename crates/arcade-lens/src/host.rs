@@ -212,7 +212,7 @@ fn private_flag(browser: &str) -> Option<&'static str> {
     }
 }
 
-fn open_default(target: &str) -> Result<()> {
+pub(crate) fn open_default(target: &str) -> Result<()> {
     if cfg!(target_os = "macos") {
         spawn("open", &[target])
     } else if cfg!(windows) {

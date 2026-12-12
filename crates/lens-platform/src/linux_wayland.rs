@@ -55,6 +55,21 @@ pub fn portal_prefers_dark() -> Option<bool> {
     }
 }
 
+/// GNOME's "Animations" switch (`org.gnome.desktop.interface enable-animations`) through the Settings portal.
+/// `None` when no portal answers within a second or it has no such key.
+pub fn portal_enable_animations() -> Option<bool> {
+    use ashpd::desktop::settings::Settings;
+    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().ok()?;
+    let read = rt.block_on(async {
+        let read = async { Settings::new().await?.read::<bool>("org.gnome.desktop.interface", "enable-animations").await };
+        tokio::time::timeout(std::time::Duration::from_secs(1), read).await
+    });
+    match read {
+        Ok(Ok(on)) => Some(on),
+        _ => None,
+    }
+}
+
 fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());

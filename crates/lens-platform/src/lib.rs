@@ -83,6 +83,26 @@ pub fn display_server() -> DisplayServer {
     DisplayServer::Unknown
 }
 
+/// Whether the desktop asks apps to reduce motion: `Some(true)` to reduce, `Some(false)` for full motion, `None`
+/// when it doesn't say. Linux: GNOME's `enable-animations` through the XDG Settings portal; Windows: "Animation
+/// effects" (`SPI_GETCLIENTAREAANIMATION`); macOS: Accessibility › Reduce motion. Blocking: call it off the UI
+/// thread.
+pub fn prefers_reduced_motion() -> Option<bool> {
+    #[cfg(target_os = "linux")]
+    return linux_wayland::portal_enable_animations().map(|on| !on);
+    #[cfg(windows)]
+    return windows_native::client_area_animation().map(|on| !on);
+    #[cfg(target_os = "macos")]
+    return arcade_link::process::command("defaults")
+        .args(["read", "com.apple.universalaccess", "reduceMotion"])
+        .output()
+        .ok()
+        .filter(|o| o.status.success())
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "1");
+    #[allow(unreachable_code)]
+    None
+}
+
 /// Linux: the XDG Settings portal's colour scheme, `Some(true)` for dark and `Some(false)` for light. `None` when no
 /// portal answers within a second or it states no preference (GNOME's `default`). Blocking: call it off the UI thread.
 #[cfg(target_os = "linux")]

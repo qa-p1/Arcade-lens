@@ -47,7 +47,10 @@ jobs:
       - name: Linux build dependencies
         timeout-minutes: 10
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
+        # packages.microsoft.com answers 403 for the runner's preinstalled source, which fails apt-get update.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+          sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev
       - name: scripts/check
         run: python3 scripts/check.py
 
@@ -111,6 +114,7 @@ jobs:
       - name: Verify AppImage install, repair and uninstall in a temporary profile
         timeout-minutes: 15
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update
           sudo apt-get install -y xvfb dbus-x11
           dbus-run-session -- xvfb-run -a python3 scripts/verify-appimage.py dist/*.AppImage arcade.lens Arcade-Lens.AppImage arcade-lens

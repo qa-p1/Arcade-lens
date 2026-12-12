@@ -14,6 +14,7 @@ pub mod glyphs;
 pub mod history;
 pub mod keys;
 pub mod measure;
+pub mod motion;
 pub mod overlay;
 pub mod panels;
 pub mod pins;
@@ -612,7 +613,13 @@ impl LensApp {
                 st.tesseract_rx = None;
                 drop(st);
                 match r {
-                    Ok(()) => self.reload_runtime(ctx),
+                    Ok(()) => {
+                        self.reload_runtime(ctx);
+                        if self.solo {
+                            // A warm capture in the background instance loaded the engine before it existed.
+                            let _ = lens_platform::ipc::send(&self.paths.endpoint(), "reload");
+                        }
+                    }
                     Err(e) => notify(&format!("Couldn't download text recognition. {e}")),
                 }
                 let mut st = self.state.lock().unwrap();
@@ -1313,11 +1320,32 @@ fn pick_analyze_monitor(
 
 /// Runs one window as this process's root window (Wayland), until it closes.
 pub fn run_solo(paths: Paths, solo: wayland::Solo) -> Result<(), String> {
-    use wayland::Solo;
     theme::prefetch_system();
-    // Settings, the OCR engine and plugins load while the screen is captured.
+    run_solo_with(paths, solo, None)
+}
+
+/// A warm capture: loads settings, the OCR engine and plugins now, then waits (windowless, without capturing
+/// anything) for the background instance to write `capture <mode>` on stdin. Without one within
+/// [`wayland::STANDBY_GRACE`], or when the background instance goes away, it exits.
+pub fn run_standby(paths: Paths) -> Result<(), String> {
+    theme::prefetch_system();
+    let rt = Runtime::load(paths.clone())?;
+    // Hand the pages the load touched back while waiting (Link RT-5).
+    arcade_link::runtime::trim();
+    match wayland::await_go(std::io::stdin(), wayland::STANDBY_GRACE) {
+        Some(mode) => run_solo_with(paths, wayland::Solo::Capture(mode), Some(rt)),
+        None => Ok(()),
+    }
+}
+
+fn run_solo_with(paths: Paths, solo: wayland::Solo, preloaded: Option<Runtime>) -> Result<(), String> {
+    use wayland::Solo;
+    // Settings, the OCR engine and plugins load while the screen is captured (unless a warm capture has them).
     let started = std::time::Instant::now();
-    let loading = std::thread::spawn(move || Runtime::load(paths));
+    let loading = match preloaded {
+        Some(rt) => Err(rt),
+        None => Ok(std::thread::spawn(move || Runtime::load(paths))),
+    };
     // Capture before anything of ours is on screen.
     let mut analyze_rect = None;
     let captures = match &solo {
@@ -1340,7 +1368,10 @@ pub fn run_solo(paths: Paths, solo: wayland::Solo) -> Result<(), String> {
         Solo::Pin(p, _) | Solo::Annotate(p) => Some(Arc::new(wayland::load_image(p)?)),
         _ => None,
     };
-    let rt = Arc::new(loading.join().map_err(|_| "Couldn't load settings.".to_string())??);
+    let rt = Arc::new(match loading {
+        Ok(thread) => thread.join().map_err(|_| "Couldn't load settings.".to_string())??,
+        Err(rt) => rt,
+    });
     crate::lens_debug!("ready after {:?}", started.elapsed());
     let fullscreen = matches!(solo, Solo::Capture(_) | Solo::Pick(_) | Solo::Analyze(_));
     let root = match &solo {

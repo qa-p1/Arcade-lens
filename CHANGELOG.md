@@ -4,6 +4,31 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-12
+
+### Added
+
+- **Capture opens faster when you capture again.** After a capture closes, Lens keeps one capture ready for 60 s
+  (settings, text recognition and plugins already loaded, no window, nothing captured). The next shortcut or tray
+  capture in that time opens from it instead of starting from scratch. Without one, it exits after 60 s and Lens is
+  back to its idle memory. Changing settings, the shortcut or text recognition drops it, so a capture never uses old
+  settings. `ARCADE_LENS_WARM_CAPTURE=0` turns it off.
+
+### Changed
+
+- **Motion.** The action bar next to a selection now enters in 160 ms (it grows from the point nearest the
+  selection) and the selection's handles and size label fade in, instead of snapping. The selection itself follows
+  the pointer exactly, and switching panels with the keyboard isn't animated. Reduced motion (GNOME's Animations
+  switch, Windows' Animation effects, macOS Reduce motion, or `ARCADE_REDUCE_MOTION=1`) turns it off.
+
+### Fixed
+
+- **The colour picker could read Lens's own overlay (LN-10).** A capture started by another Arcade app while a Lens
+  overlay was still open captured that overlay, so the loupe showed a wrong colour. Lens now closes its open
+  overlays and lets the desktop repaint before such a capture, and the shortcut or tray bring an open overlay forward
+  instead of stacking a second one.
+- CI: the Linux jobs no longer fail when the runner's preinstalled Microsoft package source refuses `apt-get update`.
+
 ## [1.2.1] - 2026-12-11
 
 ### Fixed

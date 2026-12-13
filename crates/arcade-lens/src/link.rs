@@ -886,7 +886,10 @@ mod tests {
             let status = handler.status();
             assert_eq!(status["mode"], json!(mode));
             assert_eq!(status["tray"], json!(tray_state_name()));
-            assert!(crate::perf::FirstFrameStats::new().to_json().as_object().unwrap().keys().all(|k| status["firstFrameMs"].get(k).is_some()), "PERF-3: firstFrameMs");
+            assert!(
+                crate::perf::FirstFrameStats::new().to_json().as_object().unwrap().keys().all(|k| status["firstFrameMs"].get(k).is_some()),
+                "PERF-3: firstFrameMs"
+            );
         }
     }
 

@@ -20,6 +20,8 @@ use lens_recognizers::ocr::OcrEngine;
 
 pub mod autostart;
 pub mod ipc;
+#[cfg(windows)]
+mod msgthread;
 pub mod shortcut;
 pub mod tray;
 

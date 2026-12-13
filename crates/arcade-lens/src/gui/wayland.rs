@@ -415,8 +415,8 @@ impl Shortcut {
         self.clear();
         if let Some(s) = accelerator {
             let exe = exe().map(|e| e.to_string_lossy().into_owned()).unwrap_or_else(|_| "arcade-lens".into());
-            let binding =
-                hyprland::bind(s, &format!("{} --capture --shortcut", hyprland::shell_quote(&exe))).map_err(|e| arcade_link::LinkError::unavailable(e.to_string()))?;
+            let binding = hyprland::bind(s, &format!("{} --capture --shortcut", hyprland::shell_quote(&exe)))
+                .map_err(|e| arcade_link::LinkError::unavailable(e.to_string()))?;
             self.bound = Some((s.to_string(), binding));
         }
         Ok(crate::app::hub::apply_result(ShortcutVia::HyprlandRuntime, None))

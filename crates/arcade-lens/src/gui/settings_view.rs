@@ -690,13 +690,24 @@ impl SettingsView {
         let mut changed = false;
         kit.list(ui, |ui| {
             let spec = ShortcutSpec { title: "Start a capture", description: status, default: DEFAULT_SHORTCUT, allow_clear: true };
-            changed = self.recorder.row(ui, kit, &spec, &mut value, |accelerator| {
-                snapshot
-                    .installed
-                    .shortcut_owner(arcade_link::ids::LENS, accelerator)
-                    .or_else(|| lens_platform::shortcut::known_conflict(accelerator).map(|what| format!("{what} (usually)")))
+            // The saved shortcut is Lens's own: the running instance holds it, which is no conflict.
+            let own = self.settings.activation_shortcut.clone().unwrap_or_default();
+            changed = self.recorder.row_checked(ui, kit, &spec, &mut value, |accelerator| {
+                arcade_link::hotkeys::check(Some(&snapshot.installed), arcade_link::ids::LENS, accelerator, &[own.as_str()]).or_else(|| {
+                    lens_platform::shortcut::known_conflict(accelerator).map(|what| arcade_link::hotkeys::Conflict::other(format!("Usually used by {what}.")))
+                })
             });
         });
+        if let Some(taken) = self.recorder.take_overwritten() {
+            // "Take it from <App>": the peer gives its binding up, off the UI thread. A peer that isn't running
+            // finds the chord held at its next start and says so in its own Settings.
+            if let arcade_link::hotkeys::ConflictKind::Arcade { app_id, shortcut_id, .. } = taken.kind {
+                let _ = std::thread::Builder::new().name("lens-release-shortcut".into()).spawn(move || {
+                    let me = arcade_link::PeerInfo { id: arcade_link::ids::LENS.into(), version: env!("CARGO_PKG_VERSION").into() };
+                    arcade_link::hotkeys::release_from_peer(&arcade_link::Locations::discover(), &me, &app_id, &shortcut_id)
+                });
+            }
+        }
         if changed {
             let next = (!value.is_empty()).then_some(value.clone());
             match next.as_deref().map(lens_platform::shortcut::parse) {

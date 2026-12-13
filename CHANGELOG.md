@@ -23,6 +23,15 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ### Fixed
 
+- **The shortcut works on Windows again.** Lens held Ctrl+Alt+Shift+L but nothing happened when you pressed it: the
+  background instance never read the messages Windows sends for a shortcut. The shortcut now has a thread of its own
+  and opens a capture at once, in front, from any app; a changed shortcut takes effect without a restart.
+- **The tray icon answers on Windows.** When Lens shows its own icon (Arcade Tools not running), clicks and the menu
+  now work; the icon also has a thread of its own.
+- **Any shortcut can be picked, with conflicts shown** (Link 1.4 recorder). Win combinations and chords other apps
+  hold can be recorded, and Lens says who already uses a chord: another Arcade app (**Take it from <App>**), the
+  system (**Use anyway** when the system would still allow it) or another program.
+
 - **The colour picker could read Lens's own overlay (LN-10).** A capture started by another Arcade app while a Lens
   overlay was still open captured that overlay, so the loupe showed a wrong colour. Lens now closes its open
   overlays and lets the desktop repaint before such a capture, and the shortcut or tray bring an open overlay forward

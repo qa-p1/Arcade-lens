@@ -52,13 +52,21 @@ pub struct TrayIcon {
 pub struct Tray {
     #[cfg(target_os = "linux")]
     handle: ksni::blocking::Handle<sni::Item>,
-    #[cfg(any(windows, target_os = "macos"))]
+    #[cfg(target_os = "macos")]
     native: native::Native,
+    /// Windows: the icon lives on a thread that pumps its messages (Lens's resident never pumps its own).
+    #[cfg(windows)]
+    thread: crate::msgthread::MsgThread,
+}
+
+#[cfg(windows)]
+thread_local! {
+    static NATIVE: std::cell::RefCell<Option<native::Native>> = const { std::cell::RefCell::new(None) };
 }
 
 impl Tray {
-    /// Shows the tray icon. `on_event` runs on the tray's thread (Linux) or
-    /// the main thread. On Windows and macOS this must be called on the main
+    /// Shows the tray icon. `on_event` runs on the tray's own thread (Linux,
+    /// Windows) or the main thread. On macOS this must be called on the main
     /// thread while its event loop runs. On Linux, if no tray is running yet
     /// (early at login), the icon appears once one starts.
     pub fn spawn(icons: Vec<TrayIcon>, on_event: impl Fn(TrayEvent) + Send + Sync + 'static) -> Result<Tray, String> {
@@ -69,7 +77,14 @@ impl Tray {
             let handle = item.assume_sni_available(true).spawn().map_err(|e| e.to_string())?;
             return Ok(Tray { handle });
         }
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(windows)]
+        {
+            let thread = crate::msgthread::MsgThread::start("lens-tray", None)?;
+            let on_event: Box<dyn Fn(TrayEvent) + Send + Sync> = Box::new(on_event);
+            thread.run(move || native::Native::new(icons, on_event).map(|n| NATIVE.with(|c| *c.borrow_mut() = Some(n)))).ok_or("the tray thread stopped")??;
+            return Ok(Tray { thread });
+        }
+        #[cfg(target_os = "macos")]
         return native::Native::new(icons, Box::new(on_event)).map(|native| Tray { native });
         #[allow(unreachable_code)]
         {
@@ -84,7 +99,15 @@ impl Tray {
     pub fn set_visible(&self, visible: bool) {
         #[cfg(target_os = "linux")]
         self.handle.update(|t| t.visible = visible);
-        #[cfg(any(windows, target_os = "macos"))]
+        #[cfg(windows)]
+        self.thread.post(move || {
+            NATIVE.with(|c| {
+                if let Some(n) = &*c.borrow() {
+                    n.set_visible(visible);
+                }
+            })
+        });
+        #[cfg(target_os = "macos")]
         self.native.set_visible(visible);
         #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
         let _ = visible;
@@ -95,6 +118,9 @@ impl Drop for Tray {
     fn drop(&mut self) {
         #[cfg(target_os = "linux")]
         self.handle.shutdown().wait();
+        // Removes the icon before the thread's quit message ends it.
+        #[cfg(windows)]
+        self.thread.post(|| NATIVE.with(|c| drop(c.borrow_mut().take())));
     }
 }
 
@@ -169,12 +195,10 @@ mod sni {
                 .map(|entry| match *entry {
                     MenuEntry::Item(label, event) => Self::action(label, event),
                     MenuEntry::Separator => MenuItem::Separator,
-                    MenuEntry::Submenu(label, items) => SubMenu {
-                        label: label.into(),
-                        submenu: items.iter().map(|&(label, event)| Self::action(label, event)).collect(),
-                        ..Default::default()
+                    MenuEntry::Submenu(label, items) => {
+                        SubMenu { label: label.into(), submenu: items.iter().map(|&(label, event)| Self::action(label, event)).collect(), ..Default::default() }
+                            .into()
                     }
-                    .into(),
                 })
                 .collect()
         }

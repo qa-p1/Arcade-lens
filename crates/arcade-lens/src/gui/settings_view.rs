@@ -699,12 +699,20 @@ impl SettingsView {
             });
         });
         if let Some(taken) = self.recorder.take_overwritten() {
-            // "Take it from <App>": the peer gives its binding up, off the UI thread. A peer that isn't running
-            // finds the chord held at its next start and says so in its own Settings.
+            // "Take it from <App>": the peer gives its binding up, off the UI thread, then running Lens registers the
+            // chord again (the save tried while the peer still held it). A peer that isn't running finds the chord
+            // held at its next start and says so in its own Settings.
             if let arcade_link::hotkeys::ConflictKind::Arcade { app_id, shortcut_id, .. } = taken.kind {
+                let accelerator = value.clone();
                 let _ = std::thread::Builder::new().name("lens-release-shortcut".into()).spawn(move || {
+                    let locations = arcade_link::Locations::discover();
                     let me = arcade_link::PeerInfo { id: arcade_link::ids::LENS.into(), version: env!("CARGO_PKG_VERSION").into() };
-                    arcade_link::hotkeys::release_from_peer(&arcade_link::Locations::discover(), &me, &app_id, &shortcut_id)
+                    if arcade_link::hotkeys::release_from_peer(&locations, &me, &app_id, &shortcut_id) {
+                        if let Ok(mut lens) = arcade_link::Client::connect_with(&locations, arcade_link::ids::LENS, &me, std::time::Duration::from_millis(800))
+                        {
+                            let _ = lens.shortcuts_set("capture", &accelerator);
+                        }
+                    }
                 });
             }
         }

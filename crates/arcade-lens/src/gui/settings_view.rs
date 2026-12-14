@@ -165,6 +165,8 @@ pub struct SettingsView {
     pub tesseract_busy: bool,
     /// The first time Settings opens on its own, it shows a welcome instead.
     welcome: bool,
+    /// The "What's new" card at the top of General, once per minor version after an update.
+    whats_new: bool,
 }
 
 const REVERSE_IMAGE_PRESETS: &[(&str, &str)] = &[
@@ -247,6 +249,10 @@ pub fn chain_problem(chain: &Chain, all: &[Chain], registry: &lens_core::Registr
 impl SettingsView {
     pub fn new(rt: Arc<Runtime>) -> SettingsView {
         let welcome = !rt.paths.config.join(WELCOMED).exists();
+        // An update, not a new install (that one was welcomed), and the card not yet dismissed.
+        let whats_new = !welcome
+            && minor_version() == WHATS_NEW.0
+            && std::fs::read_to_string(rt.paths.config.join(WHATS_NEW_SEEN)).ok().as_deref().map(str::trim) != Some(WHATS_NEW.0);
         SettingsView {
             settings: (*rt.settings).clone(),
             chains: rt.chains.clone(),
@@ -270,6 +276,7 @@ impl SettingsView {
             launcher: lens_platform::autostart::launcher_installed(),
             tesseract_busy: false,
             welcome,
+            whats_new,
         }
     }
 
@@ -363,6 +370,16 @@ impl SettingsView {
                 }
                 if self.search_field(ui, &kit) {
                     return;
+                }
+                if self.whats_new && section == Section::General {
+                    let mut seen = false;
+                    kit.notice_action(ui, WHATS_NEW.1, Tone::Accent, |ui| {
+                        seen = kit.button(ui, "Got it", ButtonKind::Default).clicked();
+                    });
+                    ui.add_space(16.0);
+                    if seen {
+                        self.dismiss_whats_new();
+                    }
                 }
                 match section {
                     Section::General => self.general(ui, &kit, &mut out),
@@ -460,6 +477,14 @@ impl SettingsView {
         self.welcome = false;
         let marker = self.rt.paths.config.join(WELCOMED);
         let _ = std::fs::create_dir_all(&self.rt.paths.config).and_then(|_| std::fs::write(marker, ""));
+        // A new user was just shown around: nothing is "new" to them.
+        self.dismiss_whats_new();
+    }
+
+    fn dismiss_whats_new(&mut self) {
+        self.whats_new = false;
+        let marker = self.rt.paths.config.join(WHATS_NEW_SEEN);
+        let _ = std::fs::create_dir_all(&self.rt.paths.config).and_then(|_| std::fs::write(marker, minor_version()));
     }
 
     /// Esc and Ctrl+W close; F1 opens the guide; Ctrl+F searches settings; Ctrl+K filters actions;
@@ -1267,7 +1292,7 @@ impl SettingsView {
                     ui,
                     &mut self.settings.privacy.history_enabled,
                     "Keep a history",
-                    "Thumbnails and what was recognized, with secrets masked. Off by default.",
+                    "Thumbnails and what was recognized, with secrets masked, for a month (500 at most). Off by default.",
                 )
                 .changed();
             let items = format!("{} item{}", arcade_link::design::format::format_count(count as i64), if count == 1 { "" } else { "s" });
@@ -1542,6 +1567,20 @@ pub fn palette_keys() -> Vec<KeyGroup> {
 /// Key names as the key chips show them.
 /// Marks that the first-open welcome was seen.
 const WELCOMED: &str = "welcomed";
+/// Holds the minor version whose "What's new" card was dismissed ("1.3").
+const WHATS_NEW_SEEN: &str = "whats-new-seen";
+
+/// The card at the top of General after an update, once per minor version (a new install skips it).
+const WHATS_NEW: (&str, &str) = (
+    "1.3",
+    "What's new in Lens 1.3: capturing again opens faster, the action bar and handles move smoothly, history (when \
+     on) keeps a month, and the shortcut recorder takes any chord, says who already uses it and can take it from \
+     another Arcade app.",
+);
+
+fn minor_version() -> String {
+    env!("CARGO_PKG_VERSION").split('.').take(2).collect::<Vec<_>>().join(".")
+}
 
 fn key_label(key: &str) -> String {
     match key {

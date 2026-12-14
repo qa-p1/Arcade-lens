@@ -24,7 +24,7 @@ Wayland does not expose a window list to Lens. Use the screenshot portal to sele
 
 ## Does Lens keep what I selected?
 
-No history is kept by default. If you enable history in Settings, Lens stores selection thumbnails and recognized content locally. Usage learning stores only which action was chosen for a result type.
+No history is kept by default. If you enable history in Settings, Lens stores selection thumbnails and recognized content locally for a month, 500 selections at most; Clear history removes them all. Usage learning stores only which action was chosen for a result type.
 
 ## Can Lens run commands that it reads from the screen?
 

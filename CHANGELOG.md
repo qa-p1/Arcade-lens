@@ -13,9 +13,13 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
   capture in that time opens from it instead of starting from scratch. Without one, it exits after 60 s and Lens is
   back to its idle memory. Changing settings, the shortcut or text recognition drops it, so a capture never uses old
   settings. `ARCADE_LENS_WARM_CAPTURE=0` turns it off.
+- **What's new.** After an update to 1.3, Settings opens with a short card saying what changed. Got it hides it
+  for good; a new install skips it.
 
 ### Changed
 
+- **History keeps a month.** With history on (still off by default), Lens keeps the last 30 days of selections, 500
+  at most, instead of the last 200; Clear history removes them all.
 - **Motion.** The action bar next to a selection now enters in 160 ms (it grows from the point nearest the
   selection) and the selection's handles and size label fade in, instead of snapping. The selection itself follows
   the pointer exactly, and switching panels with the keyboard isn't animated. Reduced motion (GNOME's Animations

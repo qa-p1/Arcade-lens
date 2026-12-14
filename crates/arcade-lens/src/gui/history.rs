@@ -9,7 +9,40 @@ use std::sync::{Arc, Mutex};
 use image::RgbaImage;
 use lens_core::{Finding, Value};
 
-const MAX_ENTRIES: usize = 200;
+/// A month of selections, at most this many (the plan's "a month, at most 500").
+const MAX_ENTRIES: usize = 500;
+const MAX_AGE_DAYS: i64 = 30;
+
+/// The local time an entry was saved, from its file name (`20261214-153012123`).
+fn saved_at(path: &Path) -> Option<chrono::NaiveDateTime> {
+    chrono::NaiveDateTime::parse_from_str(path.file_stem()?.to_str()?, "%Y%m%d-%H%M%S%3f").ok()
+}
+
+/// Whether an entry saved at `saved` is older than a month at `now`.
+fn expired(saved: chrono::NaiveDateTime, now: chrono::NaiveDateTime) -> bool {
+    now.signed_duration_since(saved) > chrono::Duration::days(MAX_AGE_DAYS)
+}
+
+/// Removes entries older than a month, then the oldest beyond MAX_ENTRIES.
+fn prune(dir: &Path, now: chrono::NaiveDateTime) -> std::io::Result<()> {
+    let mut entries: Vec<PathBuf> = fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
+    entries.sort();
+    let remove = |old: &Path| {
+        let _ = fs::remove_file(old.with_extension("png"));
+        let _ = fs::remove_file(old);
+    };
+    entries.retain(|path| match saved_at(path) {
+        Some(saved) if expired(saved, now) => {
+            remove(path);
+            false
+        }
+        _ => true,
+    });
+    while entries.len() > MAX_ENTRIES {
+        remove(&entries.remove(0));
+    }
+    Ok(())
+}
 
 /// Serializes writes with Clear. The generation changes on every Clear, so a
 /// save queued before it (its thumbnail still being made) writes nothing.
@@ -108,14 +141,7 @@ fn save_unless_cleared(dir: &Path, image: &RgbaImage, findings: &[Finding], queu
     crate::config::write_private(&dir.join(format!("{stamp}.png")), png.get_ref())?;
     let path = dir.join(format!("{stamp}.json"));
     crate::config::write_private(&path, serde_json::to_string_pretty(&serde_json::json!({ "time": stamp, "findings": summary }))?.as_bytes())?;
-    // Keep the newest MAX_ENTRIES.
-    let mut entries: Vec<PathBuf> = fs::read_dir(dir)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
-    entries.sort();
-    while entries.len() > MAX_ENTRIES {
-        let old = entries.remove(0);
-        let _ = fs::remove_file(old.with_extension("png"));
-        let _ = fs::remove_file(old);
-    }
+    prune(dir, chrono::Local::now().naive_local())?;
     Ok(Some(path))
 }
 
@@ -387,6 +413,31 @@ mod tests {
         assert_eq!(count(&dir), 1);
         clear(&dir);
         assert_eq!(count(&dir), 0);
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn keeps_a_month_and_at_most_500() {
+        let _guard = HISTORY_TEST.lock().unwrap();
+        let dir = temp("month");
+        fs::create_dir_all(&dir).unwrap();
+        let now = chrono::NaiveDateTime::parse_from_str("20261214-120000000", "%Y%m%d-%H%M%S%3f").unwrap();
+        let entry = |at: chrono::NaiveDateTime| {
+            let stem = at.format("%Y%m%d-%H%M%S%3f").to_string();
+            fs::write(dir.join(format!("{stem}.json")), "{}").unwrap();
+            fs::write(dir.join(format!("{stem}.png")), "").unwrap();
+        };
+        entry(now - chrono::Duration::days(31));
+        entry(now - chrono::Duration::days(29));
+        prune(&dir, now).unwrap();
+        assert_eq!(count(&dir), 1, "an entry older than a month is removed");
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 2, "with its thumbnail");
+        for i in 0..510 {
+            entry(now - chrono::Duration::seconds(i));
+        }
+        prune(&dir, now).unwrap();
+        assert_eq!(count(&dir), 500);
+        assert!(dir.join(format!("{}.json", now.format("%Y%m%d-%H%M%S%3f"))).exists(), "the newest stay");
         let _ = fs::remove_dir_all(dir);
     }
 

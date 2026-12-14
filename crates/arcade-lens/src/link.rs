@@ -60,11 +60,9 @@ pub fn manifest(settings: &Settings) -> Manifest {
     let mut m = Manifest::new(ids::LENS, VERSION, &arcade_link::manifest::current_executable());
     m.launch.background = vec!["--background".into()];
     m.launch.invoke = Some(vec![arcade_link::oneshot::FLAG.into()]);
-    if let Some(s) = &settings.activation_shortcut {
-        if let Ok(accelerator) = arcade_link::accelerator::normalize(s) {
-            m.shortcuts.push(arcade_link::manifest::Shortcut { id: "capture".into(), accelerator });
-        }
-    }
+    // A cleared shortcut stays listed with no keys (SPEC 8.5), so Tools still offers to set it.
+    let accelerator = settings.activation_shortcut.as_deref().and_then(|s| arcade_link::accelerator::normalize(s).ok()).unwrap_or_default();
+    m.shortcuts.push(arcade_link::manifest::Shortcut { id: "capture".into(), accelerator });
     m.settings.link_enabled = settings.link.enabled;
     m.actions = actions();
     m
@@ -924,6 +922,13 @@ mod tests {
         }
         findings.reverse();
         assert_eq!(ordered_findings(&findings).into_iter().map(finding_json).collect::<Vec<_>>(), expected);
+    }
+
+    #[test]
+    fn a_cleared_capture_shortcut_stays_listed_with_no_keys() {
+        let shortcut = |settings: &Settings| manifest(settings).shortcuts.into_iter().map(|s| (s.id, s.accelerator)).collect::<Vec<_>>();
+        assert_eq!(shortcut(&Settings::default()), [("capture".to_string(), "Ctrl+Alt+Shift+L".to_string())]);
+        assert_eq!(shortcut(&Settings { activation_shortcut: None, ..Settings::default() }), [("capture".to_string(), String::new())]);
     }
 
     #[test]

@@ -711,7 +711,11 @@ impl SettingsView {
     fn shortcuts(&mut self, ui: &mut egui::Ui, kit: &Kit, out: &mut Vec<SettingsRequest>) {
         let snapshot = self.rt.arcade.snapshot();
         let mut value = self.settings.activation_shortcut.clone().unwrap_or_default();
-        let status = if value.is_empty() { "Off. Start a capture from the tray instead." } else { "Works from any application." };
+        let status = if value.is_empty() {
+            "No shortcut. Another app took it or it was cleared: record one, or start a capture from the tray."
+        } else {
+            "Works from any application."
+        };
         let mut changed = false;
         kit.list(ui, |ui| {
             let spec = ShortcutSpec { title: "Start a capture", description: status, default: DEFAULT_SHORTCUT, allow_clear: true };

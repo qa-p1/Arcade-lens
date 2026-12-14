@@ -29,6 +29,10 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 - **"Take it from Lens" and "Take it from <App>" finish the job.** Another app taking Lens's capture shortcut now
   clears it, and Lens registers a shortcut it took again once the other app lets go.
+- **A cleared shortcut stays cleared.** Clearing the capture shortcut (Backspace while recording, or another app
+  taking it) came back as Ctrl+Alt+Shift+L at the next start, because the settings file left the key out. It is now
+  written as empty, the manifest still lists `capture` with no keys (so Tools offers to set it), and Settings says "No
+  shortcut. Another app took it or it was cleared".
 - **The shortcut works on Windows again.** Lens held Ctrl+Alt+Shift+L but nothing happened when you pressed it: the
   background instance never read the messages Windows sends for a shortcut. The shortcut now has a thread of its own
   and opens a capture at once, in front, from any app; a changed shortcut takes effect without a restart.

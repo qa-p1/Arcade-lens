@@ -83,9 +83,13 @@ class AppImageCheck(unittest.TestCase):
 
 
 class Sources(unittest.TestCase):
-    def test_vendored_link_is_the_pinned_tag(self):
+    def test_vendored_link_matches_the_pin(self):
         tag, commit = notices.vendored_link()
-        self.assertEqual(tag, notices.pinned_link_tag())
+        kind, pinned = notices.pinned_link()
+        if kind == "tag":
+            self.assertEqual(tag, pinned)
+        else:
+            self.assertRegex(pinned, r"^[0-9a-f]{40}$")
         self.assertRegex(commit, r"^[0-9a-f]{40}$")
 
     def test_every_runtime_licence_text_exists(self):

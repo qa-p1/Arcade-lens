@@ -42,8 +42,9 @@ Lens runs as one long-lived background instance, started at login
   left click starts a capture on Linux and Windows (a middle click on Linux
   opens Settings); on macOS a click opens the menu, as menu bar items do. The
   menu, in the standard order (`lens_platform::tray::MENU`): Open Arcade Lens
-  (a capture), Capture text, Pick color, Settings, then Restart Arcade Lens
-  and Quit Arcade Lens. Restart starts a successor (`--restarting`) that
+  (a capture), Capture text, Pick color, History, Settings, then a
+  Troubleshooting submenu (Restart Arcade Lens, Open logs) and Quit Arcade
+  Lens (UI-3: the main menu shows no machinery). Restart starts a successor (`--restarting`) that
   waits for the old instance to exit. Start at login is a Settings switch.
 * With **Connected apps** on, an Arcade Link server thread publishes Lens's
   manifest and serves its `lens.*` actions; `--arcade-invoke` answers a

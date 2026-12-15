@@ -19,7 +19,9 @@ pub struct Settings {
     pub notifications: bool,
     /// Global activation shortcut. `None` disables it. The default is only a
     /// proposal shown on first run; it deliberately avoids common OS bindings
-    /// (Win+Shift+S, Cmd+Shift+4, Ctrl+Alt+L, Print Screen).
+    /// (Win+Shift+S, Cmd+Shift+4, Ctrl+Alt+L, Print Screen). Off is written as
+    /// an empty string: a missing key means "never set", which loads the default.
+    #[serde(serialize_with = "off_as_empty::serialize", deserialize_with = "off_as_empty::deserialize")]
     pub activation_shortcut: Option<String>,
     pub browser: Option<String>,
     pub terminal: Option<String>,
@@ -226,6 +228,20 @@ pub fn percent_encode(s: &str) -> String {
     out
 }
 
+/// `None` (no shortcut) is stored as `""` so a cleared shortcut stays cleared: TOML has no null, and leaving the key
+/// out would bring the first-run default back at the next load. `""` or blank reads back as `None`.
+mod off_as_empty {
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &Option<String>, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(value.as_deref().unwrap_or(""))
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+        Ok(Option::<String>::deserialize(d)?.filter(|s| !s.trim().is_empty()))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -239,6 +255,19 @@ mod tests {
         assert_eq!(partial.primary_action_count, 4);
         assert_eq!(partial.providers.web_search, "https://example.com/?q={query}");
         assert_eq!(partial.providers.whois, Providers::default().whois);
+    }
+
+    /// A cleared shortcut stays cleared after a save and a load; a file that never set one gets the default.
+    #[test]
+    fn a_cleared_shortcut_survives_a_reload() {
+        let s = Settings { activation_shortcut: None, ..Settings::default() };
+        let text = toml::to_string(&s).unwrap();
+        assert!(text.contains("activation_shortcut = \"\""), "{text}");
+        assert_eq!(toml::from_str::<Settings>(&text).unwrap().activation_shortcut, None);
+        assert_eq!(toml::from_str::<Settings>("activation_shortcut = \" \"").unwrap().activation_shortcut, None);
+        assert_eq!(toml::from_str::<Settings>("").unwrap().activation_shortcut.as_deref(), Some("Ctrl+Alt+Shift+L"));
+        let set = Settings { activation_shortcut: Some("Ctrl+Alt+K".into()), ..Settings::default() };
+        assert_eq!(toml::from_str::<Settings>(&toml::to_string(&set).unwrap()).unwrap(), set);
     }
 
     /// SECURITY.md: no history is kept, no plugin runs, no reverse image search is configured, and secrets are

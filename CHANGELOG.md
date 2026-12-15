@@ -4,6 +4,50 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-15
+
+### Added
+
+- **Capture opens faster when you capture again.** After a capture closes, Lens keeps one capture ready for 60 s
+  (settings, text recognition and plugins already loaded, no window, nothing captured). The next shortcut or tray
+  capture in that time opens from it instead of starting from scratch. Without one, it exits after 60 s and Lens is
+  back to its idle memory. Changing settings, the shortcut or text recognition drops it, so a capture never uses old
+  settings. `ARCADE_LENS_WARM_CAPTURE=0` turns it off.
+- **What's new.** After an update to 1.3, Settings opens with a short card saying what changed. Got it hides it
+  for good; a new install skips it.
+
+### Changed
+
+- **History keeps a month.** With history on (still off by default), Lens keeps the last 30 days of selections, 500
+  at most, instead of the last 200; Clear history removes them all.
+- **Motion.** The action bar next to a selection now enters in 160 ms (it grows from the point nearest the
+  selection) and the selection's handles and size label fade in, instead of snapping. The selection itself follows
+  the pointer exactly, and switching panels with the keyboard isn't animated. Reduced motion (GNOME's Animations
+  switch, Windows' Animation effects, macOS Reduce motion, or `ARCADE_REDUCE_MOTION=1`) turns it off.
+
+### Fixed
+
+- **"Take it from Lens" and "Take it from <App>" finish the job.** Another app taking Lens's capture shortcut now
+  clears it, and Lens registers a shortcut it took again once the other app lets go.
+- **A cleared shortcut stays cleared.** Clearing the capture shortcut (Backspace while recording, or another app
+  taking it) came back as Ctrl+Alt+Shift+L at the next start, because the settings file left the key out. It is now
+  written as empty, the manifest still lists `capture` with no keys (so Tools offers to set it), and Settings says "No
+  shortcut. Another app took it or it was cleared".
+- **The shortcut works on Windows again.** Lens held Ctrl+Alt+Shift+L but nothing happened when you pressed it: the
+  background instance never read the messages Windows sends for a shortcut. The shortcut now has a thread of its own
+  and opens a capture at once, in front, from any app; a changed shortcut takes effect without a restart.
+- **The tray icon answers on Windows.** When Lens shows its own icon (Arcade Tools not running), clicks and the menu
+  now work; the icon also has a thread of its own.
+- **Any shortcut can be picked, with conflicts shown** (Link 1.4 recorder). Win combinations and chords other apps
+  hold can be recorded, and Lens says who already uses a chord: another Arcade app (**Take it from <App>**), the
+  system (**Use anyway** when the system would still allow it) or another program.
+
+- **The colour picker could read Lens's own overlay (LN-10).** A capture started by another Arcade app while a Lens
+  overlay was still open captured that overlay, so the loupe showed a wrong colour. Lens now closes its open
+  overlays and lets the desktop repaint before such a capture, and the shortcut or tray bring an open overlay forward
+  instead of stacking a second one.
+- CI: the Linux jobs no longer fail when the runner's preinstalled Microsoft package source refuses `apt-get update`.
+
 ## [1.2.1] - 2026-12-11
 
 ### Fixed

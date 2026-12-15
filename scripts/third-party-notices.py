@@ -185,9 +185,13 @@ def rust_crates():
     return crates
 
 
-def pinned_link_tag():
-    """The Arcade Link tag the workspace pins."""
-    return read(ROOT / "Cargo.toml").split('Arcade-Link", tag = "', 1)[1].split('"', 1)[0]
+def pinned_link():
+    """("tag", name) or ("rev", commit): how the workspace pins Arcade Link. Between Link releases an app may pin a
+    commit; the vendored files then stay those of the tag VENDORED records until the next tag is vendored."""
+    m = re.search(r'Arcade-Link", (tag|rev) = "([^"]+)"', read(ROOT / "Cargo.toml"))
+    if not m:
+        sys.exit("notices: Cargo.toml does not pin Arcade Link by tag or rev")
+    return m.group(1), m.group(2)
 
 
 def vendored_link():
@@ -196,9 +200,15 @@ def vendored_link():
     if not m:
         sys.exit("notices: VENDORED does not record the Arcade Link tag and commit")
     tag, commit = m.groups()
-    if tag != pinned_link_tag():
-        sys.exit(f"notices: VENDORED records Arcade Link {tag}, but Cargo.toml pins {pinned_link_tag()}")
-    if f"?tag={tag}#{commit}" not in read(ROOT / "Cargo.lock"):
+    kind, pinned = pinned_link()
+    lock = read(ROOT / "Cargo.lock")
+    if kind == "rev":
+        if f"?rev={pinned}#{pinned}" not in lock:
+            sys.exit(f"notices: Cargo.lock does not resolve the pinned Arcade Link commit {pinned}")
+        return tag, commit
+    if tag != pinned:
+        sys.exit(f"notices: VENDORED records Arcade Link {tag}, but Cargo.toml pins {pinned}")
+    if f"?tag={tag}#{commit}" not in lock:
         sys.exit(f"notices: Cargo.lock does not resolve Arcade Link {tag} to the commit {commit} VENDORED records")
     return tag, commit
 

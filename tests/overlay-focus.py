@@ -43,6 +43,44 @@ def took_focus(label, what):
     raise SystemExit(f"FAIL: {label}: {what} never took focus (focused: {wid} {props!r} {geometry!r})")
 
 
+def warm_processes(home):
+    """Lens's warm capture processes (`--window standby`) of this test's profile, with their RSS in MiB."""
+    out = {}
+    for d in os.listdir("/proc"):
+        if not d.isdigit():
+            continue
+        try:
+            cmd = open(f"/proc/{d}/cmdline", "rb").read().split(b"\0")
+            if b"standby" not in cmd or f"HOME={home}".encode() not in open(f"/proc/{d}/environ", "rb").read().split(b"\0"):
+                continue
+            rss = next((int(l.split()[1]) for l in open(f"/proc/{d}/status") if l.startswith("VmRSS:")), 0)
+            out[int(d)] = rss / 1024
+        except OSError:
+            pass
+    return out
+
+
+def warm_capture(lens, overlay_open, label, home):
+    """After a capture closes, one warm process waits; the next capture opens from it (and is as usable as a cold
+    one); with no capture for 60 s it exits, so nothing stays resident."""
+    wait_for(lambda: len(warm_processes(home)) == 1, 10, f"{label}: no warm capture process after the capture closed")
+    time.sleep(1.0)
+    warm = warm_processes(home)
+    print(f"ok: {label}: one warm capture process waits ({', '.join(f'{v:.0f} MiB RSS' for v in warm.values())})")
+    started = time.monotonic()
+    lens("--capture")
+    took_focus(label, "the warm capture")
+    print(f"ok: {label}: the warm capture opened and took focus in {time.monotonic() - started:.2f} s")
+    if not overlay_open():
+        raise SystemExit(f"FAIL: {label}: the warm capture is not reported open")
+    subprocess.run(["xdotool", "key", "Escape"], check=True)
+    wait_for(lambda: not overlay_open(), 3, f"{label}: Esc did not close the warm capture")
+    wait_for(lambda: len(warm_processes(home)) == 1, 10, f"{label}: no warm capture process after the warm capture closed")
+    gone = time.monotonic()
+    wait_for(lambda: not warm_processes(home), 75, f"{label}: the warm capture process outlived its 60 s grace")
+    print(f"ok: {label}: the warm capture process exited {time.monotonic() - gone:.0f} s after it started waiting")
+
+
 def run(binary, resident):
     with tempfile.TemporaryDirectory(prefix="lens-overlay-focus-") as tmp:
         root = Path(tmp)
@@ -65,9 +103,11 @@ def run(binary, resident):
         try:
             wait_for(lambda: lens("--status").stdout.strip().startswith("{") and json.loads(lens("--status").stdout)["running"], 20, "Lens did not start")
             label = "resident" if resident else "windowless"
+            started = time.monotonic()
             lens("--capture")
             wait_for(overlay_open, 15, f"{label}: the capture did not open")
             took_focus(label, "the capture")
+            print(f"ok: {label}: the cold capture opened and took focus in {time.monotonic() - started:.2f} s")
             time.sleep(1.0)
             if not overlay_open():
                 raise SystemExit(f"FAIL: {label}: the capture closed while it had focus")
@@ -88,6 +128,8 @@ def run(binary, resident):
             subprocess.run(["xdotool", "key", "Escape"], check=True)
             wait_for(lambda: not overlay_open(), 3, f"{label}: Esc did not close the capture")
             print(f"ok: {label}: Esc closes the capture")
+            if not resident:
+                warm_capture(lens, overlay_open, label, env["HOME"])
         finally:
             lens("--quit")
             for p in (other, daemon):

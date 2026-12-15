@@ -74,12 +74,13 @@ pub fn set_shortcut(
     input: &str,
     mut apply: impl FnMut(Option<&str>) -> Result<ShortcutSetResult, LinkError>,
 ) -> Result<ShortcutSetResult, LinkError> {
-    let canonical = validate_shortcut(input)?;
+    // Link 1.4: an empty accelerator clears the binding (another app's "Take it from Lens").
+    let canonical = if input.trim().is_empty() { None } else { Some(validate_shortcut(input)?) };
     let _guard = changes();
     let old = config::load_settings(paths).map_err(LinkError::unavailable)?;
-    let live = apply(Some(&canonical))?;
+    let live = apply(canonical.as_deref())?;
     let mut new = old.clone();
-    new.activation_shortcut = Some(canonical);
+    new.activation_shortcut = canonical;
     if let Err(e) = config::save_settings(paths, &new) {
         let _ = apply(old.activation_shortcut.as_deref());
         return Err(LinkError::unavailable(e.to_string()));

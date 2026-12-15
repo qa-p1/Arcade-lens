@@ -19,8 +19,8 @@ MOD = {s.lower(): v for v, names in zip(MODIFIERS, (
     "Ctrl Control Ctl Control_L Control_R", "Alt Option Opt Alt_L Alt_R", "Shift Shift_L Shift_R", "Super Cmd Command Win Windows Meta Logo Mod4 Super_L Super_R")) for s in names.split()}
 KEY = {s.lower(): s for s in KEYS}
 ALIASES = {
-    "/": "Slash", "-": "Minus", "=": "Equal", "plus": "Equal", ",": "Comma", ".": "Period", ";": "Semicolon",
-    "'": "Quote", "apostrophe": "Quote", "`": "Backquote", "grave": "Backquote", "[": "BracketLeft", "]": "BracketRight", "\\": "Backslash",
+    "/": "Slash", "-": "Minus", "=": "Equal", "plus": "Equal", "equals": "Equal", ",": "Comma", ".": "Period", ";": "Semicolon",
+    "'": "Quote", "apostrophe": "Quote", "`": "Backquote", "grave": "Backquote", "backtick": "Backquote", "[": "BracketLeft", "]": "BracketRight", "openbracket": "BracketLeft", "closebracket": "BracketRight", "\\": "Backslash",
     "return": "Enter", "esc": "Escape", "del": "Delete", "ins": "Insert", "pgup": "PageUp", "prior": "PageUp", "pgdn": "PageDown", "next": "PageDown",
     "arrowup": "Up", "arrowdown": "Down", "arrowleft": "Left", "arrowright": "Right",
     "xf86audioraisevolume": "VolumeUp", "xf86audiolowervolume": "VolumeDown", "xf86audiomute": "VolumeMute", "xf86audioplay": "MediaPlayPause",

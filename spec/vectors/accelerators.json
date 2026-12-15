@@ -388,6 +388,22 @@
     {
       "input": "KP_Enter",
       "expected": "NumpadEnter"
+    },
+    {
+      "input": "Ctrl+Alt+Equals",
+      "expected": "Ctrl+Alt+Equal"
+    },
+    {
+      "input": "Ctrl+Alt+OpenBracket",
+      "expected": "Ctrl+Alt+BracketLeft"
+    },
+    {
+      "input": "Ctrl+Alt+CloseBracket",
+      "expected": "Ctrl+Alt+BracketRight"
+    },
+    {
+      "input": "Ctrl+Backtick",
+      "expected": "Ctrl+Backquote"
     }
   ],
   "display": [

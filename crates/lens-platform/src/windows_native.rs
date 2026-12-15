@@ -55,3 +55,12 @@ pub fn focus(h: isize) {
         SetForegroundWindow(h as HWND);
     }
 }
+
+/// Settings › Accessibility › Visual effects › "Animation effects". `None` if Windows doesn't answer.
+pub fn client_area_animation() -> Option<bool> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SystemParametersInfoW, SPI_GETCLIENTAREAANIMATION};
+    let mut on: windows_sys::core::BOOL = 1;
+    // SAFETY: SPI_GETCLIENTAREAANIMATION writes one BOOL to `pvparam`.
+    let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut windows_sys::core::BOOL).cast(), 0) };
+    (ok != 0).then_some(on != 0)
+}

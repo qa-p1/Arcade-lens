@@ -15,6 +15,7 @@ mod host;
 mod icon;
 mod link;
 mod net;
+mod perf;
 #[cfg(test)]
 mod testdata;
 
@@ -143,7 +144,9 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         Some("capture" | "show") => {
-            if !tell_running("capture") {
+            // `--capture --shortcut`: the Hyprland bind Lens sets, so the background instance knows its shortcut fired.
+            let command = if args.get(1).is_some_and(|a| a == "--shortcut") { "shortcut" } else { "capture" };
+            if !tell_running(command) {
                 resident(Some(gui::Trigger::Capture))?;
             }
             Ok(())
@@ -159,6 +162,8 @@ fn run(args: &[String]) -> Result<(), String> {
             Ok(())
         }
         // Internal: one window in its own process (Wayland).
+        // Internal: a capture process started ahead of use, kept for a short grace after a capture (warm capture).
+        Some("window") if args.get(1).map(String::as_str) == Some("standby") => gui::run_standby(Paths::discover()),
         Some("window") => {
             let kind = args.get(1).map(String::as_str).unwrap_or_default();
             let image = || args.get(2).map(PathBuf::from).ok_or_else(|| format!("{kind} needs an image path"));

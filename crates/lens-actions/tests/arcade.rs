@@ -308,7 +308,10 @@ fn shelf_and_find_are_connected_apps_with_their_actions() {
     let service = Arcade::start(base.clone(), settings.clone(), loc.clone());
     wait(|| service.revision() > 0);
     let snap = service.snapshot();
-    assert_eq!(snap.peers.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(), [ids::BOX, ids::LOOK, ids::WHEEL, ids::CLIPBOARD, ids::SHELF, ids::FIND]);
+    assert_eq!(
+        snap.peers.iter().map(|p| p.id.as_str()).collect::<Vec<_>>(),
+        [ids::BOX, ids::LOOK, ids::WHEEL, ids::CLIPBOARD, ids::SHELF, ids::FIND, ids::CONTROL]
+    );
     for peer in snap.peers.iter().filter(|p| [ids::SHELF, ids::FIND].contains(&p.id.as_str())) {
         assert!(matches!(peer.state, arcade_link::client::AppState::Installed { .. }), "{}", peer.id);
     }

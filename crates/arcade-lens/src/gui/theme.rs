@@ -43,6 +43,8 @@ pub fn refresh_system(ctx: &egui::Context) {
 pub fn prefetch_system() {
     #[cfg(target_os = "linux")]
     desktop::refresh(None);
+    // Reduced motion is read on a worker too, long before a panel enters.
+    super::motion::prefetch();
 }
 
 /// "System" on Linux: winit reports no system theme there (egui's fallback,

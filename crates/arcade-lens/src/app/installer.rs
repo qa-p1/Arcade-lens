@@ -526,6 +526,8 @@ pub fn uninstall(environment: &Environment, paths: &Paths, remove_data: bool) ->
     #[cfg(target_os = "macos")]
     let cli = bundle_cli(environment)?;
     let removed = install::uninstall(environment, crate::link::ME, install::UninstallOptions { remove_data, data_folders: &data_folders })?;
+    // Lens's events in the Windows Sound panel (nothing elsewhere).
+    let _ = arcade_link::sound::unregister(crate::link::ME);
     #[cfg(target_os = "macos")]
     if let Some(cli) = cli {
         remove_file(&cli)?;

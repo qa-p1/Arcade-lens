@@ -185,13 +185,14 @@ dependencies = [
 
 [[package]]
 name = "arcade-link"
-version = "1.4.0"
-source = "git+https://github.com/qa-p1/Arcade-Link?tag=v1.4.0#365e60f4f9e4fb6a046da6a5ae6cb6cf3349a204"
+version = "1.5.0"
+source = "git+https://github.com/qa-p1/Arcade-Link?rev=6e845987d10c0d62e0ba1d54b65fa3f5b902476f#6e845987d10c0d62e0ba1d54b65fa3f5b902476f"
 dependencies = [
  "egui",
  "getrandom 0.4.3",
  "interprocess",
  "libc",
+ "libloading 0.8.9",
  "notify",
  "serde",
  "serde_json",

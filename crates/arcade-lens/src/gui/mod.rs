@@ -220,7 +220,8 @@ fn build_env(rt: Arc<Runtime>, ui_tx: Sender<UiCommand>, ctx: &egui::Context, us
     let repaint = ctx.clone();
     rt.arcade.on_change(move || repaint.request_repaint());
     let host = Arc::new(GuiHost::new(desktop, ui_tx, ctx.clone(), rt.arcade.clone(), rt.settings.clone()));
-    Env { rt, host, usage }
+    let sounds = crate::sounds::Player::system(&rt.settings.sound, rt.paths.data.clone());
+    Env { rt, host, usage, sounds }
 }
 
 /// The overlay for already captured screens.

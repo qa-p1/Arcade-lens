@@ -4,6 +4,8 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
 ### Added
 
 - **Sounds.** Short, quiet sounds when you start a selection, pick a whole window, capture, when Lens finds text, a

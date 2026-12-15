@@ -4,7 +4,7 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
-## [1.3.0] - 2026-12-12
+## [1.3.0] - 2026-12-15
 
 ### Added
 

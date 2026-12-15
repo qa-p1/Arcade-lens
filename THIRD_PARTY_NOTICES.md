@@ -32,8 +32,8 @@ table says which.
 
 ## Arcade Link
 
-- Arcade Link v1.4.0 (vendored files) (MIT OR Apache-2.0) — https://github.com/qa-p1/Arcade-Link
-  Copied unchanged from tag v1.4.0, commit 365e60f4f9e4fb6a046da6a5ae6cb6cf3349a204: the Arcade design kit (glyphs, icons, the Inter licence) (23 files); shared installer text (1 file); release, shortcut and Windows installer tooling (12 files); schemas, test vectors and fixtures (15 files). The list and checksums are in `VENDORED`.
+- Arcade Link v1.5.0 (vendored files) (MIT OR Apache-2.0) — https://github.com/qa-p1/Arcade-Link
+  Copied unchanged from tag v1.5.0, commit 865d0e41f299f79e57a991c4efd858f8caf895cf: the Arcade design kit (glyphs, icons, the Inter licence) (23 files); shared installer text (1 file); release, shortcut and Windows installer tooling (12 files); schemas, test vectors and fixtures (15 files). The list and checksums are in `VENDORED`.
   The Arcade Link crate that Lens compiles in is in the Rust crates table.
 
 ## Packaging
@@ -1202,7 +1202,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.4.0 (vendored files), arcade-link 1.5.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
+### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.5.0 (vendored files), arcade-link 1.5.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
 
 ```text
                               Apache License
@@ -1718,7 +1718,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 16. Used by Arcade Link v1.4.0 (vendored files), arcade-link 1.5.0
+### 16. Used by Arcade Link v1.5.0 (vendored files), arcade-link 1.5.0
 
 ```text
 MIT License

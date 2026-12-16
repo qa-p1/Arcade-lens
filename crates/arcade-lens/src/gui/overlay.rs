@@ -27,6 +27,7 @@ pub struct Env {
     pub rt: Arc<Runtime>,
     pub host: Arc<GuiHost>,
     pub usage: Arc<Mutex<UsageStore>>,
+    pub sounds: crate::sounds::Player,
 }
 
 pub struct MonitorView {
@@ -169,6 +170,8 @@ pub struct Overlay {
     panel_since: Option<Instant>,
     /// When the selection's size label appeared.
     label_since: Option<Instant>,
+    /// The sounds of the current selection.
+    moments: crate::sounds::Moments,
 }
 
 pub fn cap_label(c: &Capability) -> String {
@@ -269,6 +272,7 @@ impl Overlay {
             pick: None,
             panel_since: None,
             label_since: None,
+            moments: crate::sounds::Moments::default(),
         }
     }
 
@@ -276,7 +280,12 @@ impl Overlay {
         &self.views[mon]
     }
 
+    /// Captures `rect` and analyzes it, with the capture sound.
     pub fn set_selection(&mut self, env: &Env, mon: usize, rect: Rect) {
+        self.select(env, mon, rect, true);
+    }
+
+    fn select(&mut self, env: &Env, mon: usize, rect: Rect, sound: bool) {
         let v = &self.views[mon];
         let bounds = Rect::new(0, 0, v.image.width(), v.image.height());
         let Some(rect) = rect.intersection(&bounds) else { return };
@@ -285,6 +294,9 @@ impl Overlay {
         }
         let crop = image::imageops::crop_imm(&*v.image, rect.x as u32, rect.y as u32, rect.width, rect.height).to_image();
         let global = Rect::new(v.monitor.rect.x + rect.x, v.monitor.rect.y + rect.y, rect.width, rect.height);
+        if sound {
+            self.moments.captured(&env.sounds);
+        }
         if let Some(target) = self.pick.take() {
             target.deliver(crate::link::Captured { image: crop, rect: global, monitor: Some(v.monitor.name.clone()) });
             self.close_requested = true;
@@ -332,8 +344,9 @@ impl Overlay {
             if at.elapsed() > Duration::from_millis(250) {
                 self.reanalyze_at = None;
                 if let Some(s) = &self.sel {
+                    // The same selection nudged into place: analyzed again, not captured again.
                     let (mon, rect) = (s.mon, s.rect);
-                    self.set_selection(env, mon, rect);
+                    self.select(env, mon, rect, false);
                 }
             } else {
                 ctx.request_repaint_after(Duration::from_millis(50));
@@ -352,7 +365,12 @@ impl Overlay {
                     AnalysisEvent::Findings(f) => crate::lens_debug!("findings: {:?}", f.iter().map(|f| f.capability.as_str()).collect::<Vec<_>>()),
                     AnalysisEvent::RecognizerFailed { recognizer, error } => crate::lens_debug!("recognizer {recognizer} failed: {error}"),
                 }
+                let finished = matches!(e, AnalysisEvent::Finished { .. });
                 self.report.apply(e);
+                self.moments.found(&env.sounds, self.report.findings.len());
+                if finished {
+                    self.moments.finished(&env.sounds, self.report.findings.len());
+                }
                 changed = true;
             }
             if !self.analysis_done {
@@ -415,7 +433,10 @@ impl Overlay {
                     }
                     self.run_entry(env, entry, Params::new(), false)
                 }
-                None => self.toast("No text found in the selection", ToastKind::Info, false),
+                None => {
+                    self.moments.nothing_found(&env.sounds);
+                    self.toast("No text found in the selection", ToastKind::Info, false)
+                }
             }
         }
         if let Some(job) = &self.job {
@@ -605,6 +626,7 @@ impl Overlay {
             JobOutcome::Invocation(Ok(Invocation::Done(o))) => {
                 crate::lens_debug!("completed action {}", job.entry.target.usage_key());
                 record(env, &job.entry);
+                self.moments.done(&env.sounds);
                 o.message.into_iter().collect()
             }
             JobOutcome::Invocation(Ok(Invocation::NeedsConfirmation(req))) => {
@@ -617,6 +639,7 @@ impl Overlay {
             }
             JobOutcome::Chain(Ok(outs)) => {
                 record(env, &job.entry);
+                self.moments.done(&env.sounds);
                 outs.into_iter().filter_map(|o| o.message).collect()
             }
             JobOutcome::Invocation(Err(e)) | JobOutcome::Chain(Err(e)) => {
@@ -875,6 +898,7 @@ impl Overlay {
                 let orig = self.sel.as_ref().map_or(Rect::default(), |s| s.rect);
                 if matches!(kind, DragKind::New) {
                     self.clear_selection();
+                    self.moments.arm(&env.sounds);
                 }
                 self.drag = Some(Drag { mon, kind, start: p, orig });
             }
@@ -937,6 +961,7 @@ impl Overlay {
                     }
                     let m = self.view(mon).monitor.rect;
                     if let Some(w) = self.window_at(mon, x, y).cloned() {
+                        self.moments.snap(&env.sounds);
                         let local = Rect::new(w.rect.x - m.x, w.rect.y - m.y, w.rect.width, w.rect.height);
                         self.set_selection(env, mon, local);
                     } else if self.sel.is_some() {

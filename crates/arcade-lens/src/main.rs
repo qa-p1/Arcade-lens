@@ -16,6 +16,7 @@ mod icon;
 mod link;
 mod net;
 mod perf;
+mod sounds;
 #[cfg(test)]
 mod testdata;
 

@@ -4,6 +4,20 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-15
+
+### Added
+
+- **Sounds.** Short, quiet sounds when you start a selection, pick a whole window, capture, when Lens finds text, a
+  link or a code in it, when an action finishes, and when nothing is found. Lens follows "Sounds for all Arcade apps"
+  in Arcade Tools and your system's volume and mute; Settings > General > Sounds turns them on or off for Lens alone
+  and sets their volume. Only the capture window loads the sound system, so the background instance stays as small
+  as before. On Windows, Lens's sounds appear in the Sound control panel, and uninstalling removes them.
+
+### Changed
+
+- Arcade Link is pinned to the `feat/sounds` commit (v1.5.0 before its tag) for its sound module.
+
 ## [1.3.0] - 2026-12-15
 
 ### Added

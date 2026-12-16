@@ -24,7 +24,7 @@ table says which.
 
 ## Fonts
 
-- Inter 4 (typeface, in Arcade Link 1.4.0) (OFL-1.1) — https://rsms.me/inter/
+- Inter 4 (typeface, in Arcade Link 1.5.0) (OFL-1.1) — https://rsms.me/inter/
 - Hack (typeface, in egui) (MIT, Bitstream Vera and DejaVu licences) — https://github.com/source-foundry/Hack
 - Ubuntu Light (typeface, in egui) (Ubuntu-font-1.0) — https://design.ubuntu.com/font
 - Noto Emoji (typeface, in egui) (OFL-1.1) — https://fonts.google.com/noto/specimen/Noto+Emoji
@@ -32,8 +32,8 @@ table says which.
 
 ## Arcade Link
 
-- Arcade Link v1.4.0 (vendored files) (MIT OR Apache-2.0) — https://github.com/qa-p1/Arcade-Link
-  Copied unchanged from tag v1.4.0, commit 365e60f4f9e4fb6a046da6a5ae6cb6cf3349a204: the Arcade design kit (glyphs, icons, the Inter licence) (23 files); shared installer text (1 file); release, shortcut and Windows installer tooling (12 files); schemas, test vectors and fixtures (15 files). The list and checksums are in `VENDORED`.
+- Arcade Link v1.5.0 (vendored files) (MIT OR Apache-2.0) — https://github.com/qa-p1/Arcade-Link
+  Copied unchanged from tag v1.5.0, commit 865d0e41f299f79e57a991c4efd858f8caf895cf: the Arcade design kit (glyphs, icons, the Inter licence) (23 files); shared installer text (1 file); release, shortcut and Windows installer tooling (12 files); schemas, test vectors and fixtures (15 files). The list and checksums are in `VENDORED`.
   The Arcade Link crate that Lens compiles in is in the Rust crates table.
 
 ## Packaging
@@ -65,7 +65,7 @@ in front of the image, which starts at the offset `--appimage-offset` prints.
 | approx | 0.5.1 | Apache-2.0 | all | https://github.com/brendanzab/approx |
 | arboard | 3.7.0 | MIT OR Apache-2.0 | all | https://github.com/1Password/arboard |
 | arc-swap | 1.9.5 | MIT OR Apache-2.0 | Linux | https://github.com/vorner/arc-swap |
-| arcade-link | 1.4.0 | MIT OR Apache-2.0 | all | https://github.com/qa-p1/Arcade-link |
+| arcade-link | 1.5.0 | MIT OR Apache-2.0 | all | https://github.com/qa-p1/Arcade-link |
 | arg_enum_proc_macro | 0.3.4 | MIT | all | https://github.com/lu-zero/arg_enum_proc_macro |
 | arrayref | 0.3.9 | BSD-2-Clause | all | https://github.com/droundy/arrayref |
 | arrayvec | 0.7.8 | MIT OR Apache-2.0 | all | https://github.com/bluss/arrayvec |
@@ -1202,7 +1202,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.4.0 (vendored files), arcade-link 1.4.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
+### 10. Used by anyhow 1.0.104, Arcade Lens (Apache-2.0 option), Arcade Link v1.5.0 (vendored files), arcade-link 1.5.0, async-trait 0.1.92, itoa 1.0.19, libc 0.2.191, litrs 1.0.1, paste 1.0.15, pastey 0.2.3, proc-macro2 1.0.107, quote 1.0.47, rustversion 1.0.23, semver 1.0.28, serde 1.0.230, serde_core 1.0.230, serde_derive 1.0.230, serde_json 1.0.157, serde_repr 0.1.21, syn 2.0.119, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.21, thiserror-impl 1.0.69, thiserror-impl 2.0.21, unicode-ident 1.0.27, utf8-zero 0.8.1
 
 ```text
                               Apache License
@@ -1718,7 +1718,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ```
 
-### 16. Used by Arcade Link v1.4.0 (vendored files), arcade-link 1.4.0
+### 16. Used by Arcade Link v1.5.0 (vendored files), arcade-link 1.5.0
 
 ```text
 MIT License
@@ -8528,7 +8528,7 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
-### 136. Used by Inter 4 (typeface, in Arcade Link 1.4.0)
+### 136. Used by Inter 4 (typeface, in Arcade Link 1.5.0)
 
 ```text
 Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)

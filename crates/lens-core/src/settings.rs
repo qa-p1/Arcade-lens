@@ -46,6 +46,9 @@ pub struct Settings {
     pub enabled_plugins: Vec<String>,
     /// Working with the other Arcade apps (Settings → Connected apps).
     pub link: LinkSettings,
+    /// Lens's own sound choices; a missing one follows "Sounds for all Arcade apps" (Link SPEC §8.8).
+    #[serde(skip_serializing_if = "SoundSetting::follows_suite")]
+    pub sound: SoundSetting,
     /// Keys this build does not know (a newer Lens's, or ones added by hand), kept through a save.
     #[serde(flatten)]
     pub extra: toml::Table,
@@ -75,8 +78,30 @@ impl Default for Settings {
             privacy: Privacy::default(),
             enabled_plugins: Vec::new(),
             link: LinkSettings::default(),
+            sound: SoundSetting::default(),
             extra: toml::Table::new(),
         }
+    }
+}
+
+/// Lens's Sounds rows: on or off, volume (0 to 100) and the frequent sounds. `None` follows the suite.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SoundSetting {
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient::flag")]
+    pub enabled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient::volume")]
+    pub volume: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "lenient::flag")]
+    pub frequent: Option<bool>,
+    /// Keys this build does not know, kept through a save.
+    #[serde(flatten)]
+    pub extra: toml::Table,
+}
+
+impl SoundSetting {
+    pub fn follows_suite(&self) -> bool {
+        self == &SoundSetting::default()
     }
 }
 
@@ -230,6 +255,19 @@ pub fn percent_encode(s: &str) -> String {
 
 /// `None` (no shortcut) is stored as `""` so a cleared shortcut stays cleared: TOML has no null, and leaving the key
 /// out would bring the first-run default back at the next load. `""` or blank reads back as `None`.
+/// A hand-edited sound choice that isn't valid follows the suite rather than failing the whole file.
+mod lenient {
+    use serde::{Deserialize, Deserializer};
+
+    pub fn flag<'de, D: Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+        Ok(toml::Value::deserialize(d)?.as_bool())
+    }
+
+    pub fn volume<'de, D: Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
+        Ok(toml::Value::deserialize(d)?.as_integer().map(|v| v.clamp(0, 100) as u8))
+    }
+}
+
 mod off_as_empty {
     use serde::{Deserialize, Deserializer, Serializer};
 
@@ -255,6 +293,21 @@ mod tests {
         assert_eq!(partial.primary_action_count, 4);
         assert_eq!(partial.providers.web_search, "https://example.com/?q={query}");
         assert_eq!(partial.providers.whois, Providers::default().whois);
+    }
+
+    /// Sounds follow the suite until set; a hand-edited bad value is ignored, never the whole file (FS-2).
+    #[test]
+    fn sound_choices_survive_and_bad_values_follow_the_suite() {
+        assert!(!toml::to_string(&Settings::default()).unwrap().contains("[sound]"));
+        let set = Settings { sound: SoundSetting { enabled: Some(false), volume: Some(40), ..SoundSetting::default() }, ..Settings::default() };
+        assert_eq!(toml::from_str::<Settings>(&toml::to_string(&set).unwrap()).unwrap(), set);
+        let odd: Settings = toml::from_str("primary_action_count = 4\n[sound]\nvolume = 300\nfrequent = \"yes\"\nfuture = 1").unwrap();
+        assert_eq!(odd.primary_action_count, 4);
+        assert_eq!(odd.sound.volume, Some(100));
+        assert_eq!(odd.sound.frequent, None);
+        assert!(odd.sound.extra.contains_key("future"));
+        assert_eq!(toml::from_str::<Settings>("[sound]\nvolume = -5").unwrap().sound.volume, Some(0));
+        assert_eq!(toml::from_str::<Settings>("[sound]\nenabled = 3").unwrap().sound.enabled, None);
     }
 
     /// A cleared shortcut stays cleared after a save and a load; a file that never set one gets the default.

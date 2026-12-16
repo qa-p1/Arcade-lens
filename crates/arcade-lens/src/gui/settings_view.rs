@@ -639,6 +639,29 @@ impl SettingsView {
         if format_changed {
             self.save(out);
         }
+        kit.section_head(ui, "Sounds");
+        let mut sound_changed = false;
+        kit.list(ui, |ui| {
+            // Each choice follows "Sounds for all Arcade apps" in Arcade Tools until it is set here.
+            const SAME: &str = "Same as all Arcade apps";
+            kit.row(ui, "Sounds", "Your system's sound settings still apply.", |ui| {
+                sound_changed |=
+                    kit.select(ui, "sound-enabled", &mut self.settings.sound.enabled, &[(None, SAME), (Some(true), "On"), (Some(false), "Off")]).changed();
+            });
+            kit.row(ui, "Volume", "", |ui| {
+                sound_changed |= kit
+                    .select(
+                        ui,
+                        "sound-volume",
+                        &mut self.settings.sound.volume,
+                        &[(None, SAME), (Some(25), "25%"), (Some(50), "50%"), (Some(75), "75%"), (Some(100), "100%")],
+                    )
+                    .changed();
+            });
+        });
+        if sound_changed {
+            self.save(out);
+        }
         kit.section_head(ui, "Opening");
         kit.list(ui, |ui| {
             for (key, title, hint) in [
@@ -1613,6 +1636,8 @@ const SEARCHABLE: &[(&str, Section, &str)] = &[
     ("Notifications", Section::General, "alerts notify"),
     ("Save folder", Section::General, "screenshots location directory where"),
     ("Image format", Section::General, "png jpeg webp file type"),
+    ("Sounds", Section::General, "sound audio mute quiet noise beep"),
+    ("Volume", Section::General, "sound audio loud quiet"),
     ("Date reading order", Section::General, "day month dates"),
     ("Home currency", Section::General, "money convert exchange"),
     ("Actions shown first", Section::General, "favourite favorite order top"),

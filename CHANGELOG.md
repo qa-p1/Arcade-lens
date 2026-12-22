@@ -4,6 +4,23 @@ All notable changes to Arcade Lens. The format follows [Keep a Changelog](https:
 
 ## [Unreleased]
 
+### Added
+
+- Connected apps shows Arcade Control's own icon.
+
+### Fixed
+
+- **Show in folder** works for files with a space, `#`, `%` or another special character in their name, and opens the
+  folder when the file manager doesn't answer.
+- A plugin that stops reading what Lens sends it no longer freezes the action: it ends at the plugin's time limit, and
+  the plugin is stopped.
+- Web requests have time limits, so a server that stops answering can't leave an action waiting forever.
+- Requests from other Arcade apps follow Lens's settings as they are now, and find Tesseract once it's installed,
+  without a restart.
+- Programs Lens starts no longer stay in the process list after they end.
+- Settings says so when a folder can't be opened.
+- The nightly build finds its packages again.
+
 ## [1.4.0] - 2026-12-15
 
 ### Added

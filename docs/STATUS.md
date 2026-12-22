@@ -14,8 +14,7 @@ secrets unless they declare `read-secrets`; config and data folders are private 
 right-click menu is no longer cut off.
 
 Not verified yet: the pin menu fix on a real compositor (RD-LENS-4, the owner's visual check), Lens's menu entries on
-a real Windows or macOS desktop, and the browser surfaces, which wait for the Arcade browser extension. Open: LN-10 (the
-colour-pick loupe label shows the dimmed overlay colour).
+a real Windows or macOS desktop, and the browser surfaces, which wait for the Arcade browser extension.
 
 ## 2026-11-06: shortcut recorder follow-up for 0.4.2
 

@@ -18,7 +18,7 @@
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -231,8 +231,17 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
 
 struct Proc {
     child: Child,
-    stdin: ChildStdin,
+    /// Requests go through a thread: a plugin that stops reading would block a write for good once the pipe is full.
+    requests: mpsc::Sender<String>,
     lines: Receiver<String>,
+}
+
+impl Drop for Proc {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        // Collected, so it doesn't stay in the process table.
+        let _ = self.child.wait();
+    }
 }
 
 /// A lazily started plugin process. Crashes and timeouts kill it; the next
@@ -267,7 +276,15 @@ impl PluginProcess {
             .stderr(Stdio::null())
             .spawn()
             .map_err(|e| LensError::Failed(format!("plugin {}: {e}", self.manifest.plugin.id)))?;
-        let stdin = child.stdin.take().expect("piped");
+        let mut stdin = child.stdin.take().expect("piped");
+        let (requests, queued) = mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            for request in queued {
+                if writeln!(stdin, "{request}").and_then(|_| stdin.flush()).is_err() {
+                    break;
+                }
+            }
+        });
         let stdout = child.stdout.take().expect("piped");
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
@@ -278,7 +295,7 @@ impl PluginProcess {
                 }
             }
         });
-        Ok(Proc { child, stdin, lines: rx })
+        Ok(Proc { child, requests, lines: rx })
     }
 
     pub fn call(&self, method: &str, params: serde_json::Value, timeout: Duration) -> Result<serde_json::Value> {
@@ -293,15 +310,13 @@ impl PluginProcess {
         };
         let p = guard.as_mut().unwrap();
         let req = serde_json::json!({ "id": id, "method": method, "params": params });
-        let sent = writeln!(p.stdin, "{req}").and_then(|_| p.stdin.flush());
+        let sent = p.requests.send(req.to_string());
         let fail = |guard: &mut Option<Proc>, msg: String| {
-            if let Some(mut p) = guard.take() {
-                let _ = p.child.kill();
-            }
+            guard.take();
             Err(LensError::Failed(format!("plugin {}: {msg}", self.manifest.plugin.id)))
         };
-        if let Err(e) = sent {
-            return fail(&mut guard, e.to_string());
+        if sent.is_err() {
+            return fail(&mut guard, "exited".into());
         }
         let deadline = std::time::Instant::now() + timeout;
         loop {
@@ -320,14 +335,6 @@ impl PluginProcess {
                 Err(RecvTimeoutError::Timeout) => return fail(&mut guard, "timed out".into()),
                 Err(RecvTimeoutError::Disconnected) => return fail(&mut guard, "exited".into()),
             }
-        }
-    }
-}
-
-impl Drop for PluginProcess {
-    fn drop(&mut self) {
-        if let Some(mut p) = self.proc.lock().unwrap().take() {
-            let _ = p.child.kill();
         }
     }
 }

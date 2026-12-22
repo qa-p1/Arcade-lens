@@ -192,7 +192,7 @@ fn primary(ov: &mut Overlay, ctx: &egui::Context, env: &Env, screen: egui::Rect,
             if no_text && !ov.analyzing() && env.rt.ocr_name == super::runtime::OCR_MISSING {
                 ui.add_space(4.0);
                 let kit = theme::kit();
-                kit.notice_action(ui, "Text isn't recognized: text recognition isn't installed.", Tone::Warn, |ui| {
+                kit.notice_action(ui, "Text recognition isn't installed, so Lens can't read text here.", Tone::Warn, |ui| {
                     if kit.button_state(ui, "Install text recognition", ButtonKind::Default, true, false, true).clicked() {
                         install_ocr = true;
                     }

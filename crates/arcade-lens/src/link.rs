@@ -380,13 +380,20 @@ fn ordered_findings(findings: &[Finding]) -> Vec<&Finding> {
     result
 }
 
+/// The headless runtime, kept between requests.
+static RUNTIME: Mutex<Option<Arc<Runtime>>> = Mutex::new(None);
+
+/// Settings changed: the next request loads them again. A running one finishes with what it started with.
+fn forget_runtime() {
+    RUNTIME.lock().unwrap_or_else(|e| e.into_inner()).take();
+}
+
 /// Lens's runtime for headless recognition, loaded on first use (the OCR
 /// model load is paid only when someone asks).
 fn runtime(paths: &Paths) -> Result<Arc<Runtime>, LinkError> {
-    static RT: OnceLock<Mutex<Option<Arc<Runtime>>>> = OnceLock::new();
-    let slot = RT.get_or_init(|| Mutex::new(None));
-    let mut rt = slot.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some(r) = rt.as_ref() {
+    let mut rt = RUNTIME.lock().unwrap_or_else(|e| e.into_inner());
+    // Without an engine, look again: one may have been installed since.
+    if let Some(r) = rt.as_ref().filter(|r| r.ocr_name != crate::gui::runtime::OCR_MISSING) {
         return Ok(r.clone());
     }
     let r = Arc::new(Runtime::headless(paths.clone()).map_err(LinkError::internal)?);
@@ -707,6 +714,7 @@ pub fn publish_forwarded(line: &str) -> bool {
 
 /// Rewrites the manifest after a settings change (shortcut, the Link switch).
 pub fn refresh(settings: &Settings) {
+    forget_runtime();
     let paths = Paths::discover();
     let doc = document(settings, &paths);
     let p = slot().lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -718,6 +726,7 @@ pub fn refresh(settings: &Settings) {
 /// Publishes a settings change synchronously and verifies the resulting file.
 /// `Presence::update_document` intentionally returns no status.
 pub fn publish_settings(settings: &Settings, paths: &Paths) -> Result<(), LinkError> {
+    forget_runtime();
     let document = document(settings, paths);
     if let Some(p) = slot().lock().unwrap_or_else(|e| e.into_inner()).clone() {
         p.update_document(document.clone());

@@ -63,8 +63,52 @@ fn spawn(program: &str, args: &[&str]) -> Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
-        .map(drop)
+        .map(reap)
         .map_err(|e| LensError::Failed(format!("{program}: {e}")))
+}
+
+/// Lets a started program run on its own, and collects it when it ends: the background instance lives for days, and
+/// each program it opened would otherwise stay in the process table until Lens quits.
+fn reap(mut child: std::process::Child) {
+    let _ = std::thread::Builder::new().name("lens-reap".into()).stack_size(64 * 1024).spawn(move || child.wait());
+}
+
+/// `path` as a `file://` address. Everything but unreserved characters is escaped, commas too: dbus-send splits its
+/// arrays at them.
+#[cfg_attr(any(windows, target_os = "macos"), allow(dead_code))]
+fn file_uri(path: &Path) -> String {
+    let mut out = String::from("file://");
+    for b in path.as_os_str().as_encoded_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'/' | b'-' | b'.' | b'_' | b'~' => out.push(*b as char),
+            b => out.push_str(&format!("%{b:02X}")),
+        }
+    }
+    out
+}
+
+/// Shows a file selected in the file manager. Where none answers (a window manager without one that speaks
+/// FileManager1), opens the folder instead.
+#[cfg(not(any(windows, target_os = "macos")))]
+fn reveal_linux(path: &Path, long_lived: bool) -> Result<()> {
+    let uri = format!("array:string:{}", file_uri(path));
+    let folder = path.parent().unwrap_or(path).to_string_lossy().into_owned();
+    let mut call = arcade_link::process::command("dbus-send");
+    call.args(["--session", "--print-reply", "--dest=org.freedesktop.FileManager1", "--type=method_call", "/org/freedesktop/FileManager1"])
+        .args(["org.freedesktop.FileManager1.ShowItems", &uri, "string:"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    let mut show = move || match call.status() {
+        Ok(s) if s.success() => Ok(()),
+        _ => open_default(&folder),
+    };
+    // Starting a file manager takes a while: only a process about to exit waits for the answer.
+    if long_lived {
+        std::thread::spawn(show);
+        return Ok(());
+    }
+    show()
 }
 
 /// Single-quotes a string for POSIX shells.
@@ -266,25 +310,12 @@ impl Host for DesktopHost {
                 Some(e) => spawn(e, &[&p]),
                 None => open_default(&p),
             },
-            OpenPathMode::Reveal if cfg!(target_os = "macos") => spawn("open", &["-R", &p]),
             #[cfg(windows)]
             OpenPathMode::Reveal => reveal_windows(path),
-            #[cfg(not(windows))]
-            OpenPathMode::Reveal => {
-                let uri = format!("array:string:file://{p}");
-                spawn(
-                    "dbus-send",
-                    &[
-                        "--session",
-                        "--dest=org.freedesktop.FileManager1",
-                        "--type=method_call",
-                        "/org/freedesktop/FileManager1",
-                        "org.freedesktop.FileManager1.ShowItems",
-                        &uri,
-                        "string:",
-                    ],
-                )
-            }
+            #[cfg(target_os = "macos")]
+            OpenPathMode::Reveal => spawn("open", &["-R", &p]),
+            #[cfg(not(any(windows, target_os = "macos")))]
+            OpenPathMode::Reveal => reveal_linux(path, self.long_lived),
             OpenPathMode::Terminal => self.terminal(Some(path), None, false),
             OpenPathMode::QuickLook if cfg!(target_os = "macos") => spawn("qlmanage", &["-p", &p]),
             OpenPathMode::QuickLook => Err(LensError::Unsupported("Quick Look".into())),
@@ -313,7 +344,7 @@ impl Host for DesktopHost {
             if let Some(d) = cwd {
                 cmd.current_dir(d);
             }
-            cmd.spawn().map(drop).map_err(|e| LensError::Failed(e.to_string()))
+            cmd.spawn().map(reap).map_err(|e| LensError::Failed(e.to_string()))
         }
         #[cfg(not(windows))]
         {
@@ -343,7 +374,7 @@ impl Host for DesktopHost {
             if let Some(d) = cwd {
                 cmd.current_dir(d);
             }
-            cmd.spawn().map(drop).map_err(|e| LensError::Failed(format!("{program}: {e}")))
+            cmd.spawn().map(reap).map_err(|e| LensError::Failed(format!("{program}: {e}")))
         }
     }
 
@@ -391,7 +422,7 @@ impl Host for DesktopHost {
 fn reveal_windows(path: &Path) -> Result<()> {
     use std::os::windows::process::CommandExt;
     let p = path.to_string_lossy().replace('"', "");
-    arcade_link::process::command("explorer").raw_arg(format!("/select,\"{p}\"")).spawn().map(drop).map_err(|e| LensError::Failed(e.to_string()))
+    arcade_link::process::command("explorer").raw_arg(format!("/select,\"{p}\"")).spawn().map(reap).map_err(|e| LensError::Failed(e.to_string()))
 }
 
 #[cfg(test)]
@@ -408,6 +439,25 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn a_shown_file_is_a_valid_address() {
+        assert_eq!(file_uri(Path::new("/home/a/Pictures/shot 1, #2 100%.png")), "file:///home/a/Pictures/shot%201%2C%20%232%20100%25.png");
+        assert_eq!(file_uri(Path::new("/tmp/é.png")), "file:///tmp/%C3%A9.png");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_program_that_ended_is_collected() {
+        let child = arcade_link::process::command("true").spawn().unwrap();
+        let stat = format!("/proc/{}/stat", child.id());
+        reap(child);
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while Path::new(&stat).exists() {
+            assert!(std::time::Instant::now() < end, "still in the process table");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
 
     #[test]
     fn quoting() {

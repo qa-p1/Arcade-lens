@@ -162,3 +162,23 @@ fn manifest_cannot_exceed_its_permissions() {
     assert!(r.action("dev.example.greedy.run").is_none());
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// A plugin that never reads its input: a picture is larger than the pipe to it, so writing would wait for good.
+#[test]
+fn a_plugin_that_does_not_read_times_out() {
+    if !python() {
+        eprintln!("skipping: python3 not available");
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("lens-plugins-deaf-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let toml = "[plugin]\nid = \"dev.example.deaf\"\nname = \"Deaf\"\nversion = \"1.0.0\"\napi_version = 1\nexecutable = \"deaf.py\"\npermissions = []\n";
+    std::fs::write(dir.join("plugin.toml"), toml).unwrap();
+    std::fs::write(dir.join("deaf.py"), "import time\ntime.sleep(60)\n").unwrap();
+    let process = lens_plugins::PluginProcess::new(dir.clone(), lens_plugins::Manifest::load(&dir).unwrap());
+    let started = std::time::Instant::now();
+    let answer = process.call("recognize", serde_json::json!({ "image_png": "x".repeat(1024 * 1024) }), std::time::Duration::from_millis(500));
+    assert!(matches!(answer, Err(LensError::Failed(m)) if m.contains("timed out")));
+    assert!(started.elapsed() < std::time::Duration::from_secs(20));
+    std::fs::remove_dir_all(dir).ok();
+}

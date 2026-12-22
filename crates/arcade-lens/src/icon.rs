@@ -31,6 +31,7 @@ pub fn glyph_svg(app_id: &str) -> Option<&'static str> {
     Some(match app_id {
         "arcade.box" => include_str!("../../../assets/glyphs/arcade.box.svg"),
         "arcade.clipboard" => include_str!("../../../assets/glyphs/arcade.clipboard.svg"),
+        "arcade.control" => include_str!("../../../assets/glyphs/arcade.control.svg"),
         "arcade.find" => include_str!("../../../assets/glyphs/arcade.find.svg"),
         "arcade.lens" => include_str!("../../../assets/glyphs/arcade.lens.svg"),
         "arcade.look" => include_str!("../../../assets/glyphs/arcade.look.svg"),
@@ -134,7 +135,7 @@ mod tests {
 
     #[test]
     fn every_app_glyph_renders() {
-        for app in ["arcade.box", "arcade.clipboard", "arcade.find", "arcade.lens", "arcade.look", "arcade.shelf", "arcade.tools", "arcade.wheel"] {
+        for app in arcade_link::ids::APPS.into_iter().chain([arcade_link::ids::TOOLS]) {
             let px = super::render_svg(super::glyph_svg(app).unwrap(), 32, [255, 255, 255]);
             assert!(px.chunks(4).any(|p| p[3] > 128), "{app} draws something");
         }

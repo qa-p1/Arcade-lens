@@ -23,8 +23,9 @@ jobs:
     with:
       app: arcade.lens
       version: ${{ needs.version.outputs.version }}
-      # The installers by name, as in release.yml: a pattern also matched desktop-lens (Tier 1's logs).
-      artifacts: "{linux-appimage,windows-installer,macos-dmg}"
+      # linux-appimage, windows-installer and macos-dmg, but not desktop-lens (Tier 1's logs) or release-manifest.
+      # One glob, not release.yml's {a,b,c}: the nightly downloads with gh, which has no brace lists.
+      artifacts: "[lmw][ai][cn]*"
       windows-installer: inno
       link-ref: v1.1.0
     secrets:

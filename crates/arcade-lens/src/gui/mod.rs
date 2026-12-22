@@ -545,7 +545,9 @@ impl LensApp {
                 settings_view::SettingsRequest::OpenFolder(p) => {
                     let _ = std::fs::create_dir_all(&p);
                     let st = self.state.lock().unwrap();
-                    let _ = st.env.host.open_path(&p, lens_core::host::OpenPathMode::Default);
+                    if let Err(e) = st.env.host.open_path(&p, lens_core::host::OpenPathMode::Default) {
+                        notify(&format!("Couldn't open the folder. {e}"));
+                    }
                 }
                 settings_view::SettingsRequest::GetApp(app) => {
                     let st = self.state.lock().unwrap();
